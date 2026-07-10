@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
-    "build": "electron-vite build && electron-builder",
+    "build": "electron-vite build && electron-builder && cp dist/*.dmg ../catalog/public/downloads/WorldCupNotifier.dmg",
     "build:unpack": "electron-vite build && electron-builder --dir",
     "preview": "electron-vite preview"
   },
@@ -44,9 +44,32 @@
   "build": {
     "appId": "com.m42.worldcup-notifier",
     "productName": "World Cup Notifier",
+    "afterPack": "afterPack.js",
     "mac": {
+      "icon": "resources/icon.icns",
       "category": "public.app-category.sports",
       "target": "dmg"
+    },
+    "dmg": {
+      "contents": [
+        {
+          "x": 130,
+          "y": 220,
+          "type": "file"
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 270,
+          "y": 360,
+          "type": "file",
+          "path": "resources/Open Anyway.command"
+        }
+      ]
     },
     "directories": {
       "output": "dist"

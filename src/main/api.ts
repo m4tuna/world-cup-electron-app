@@ -513,6 +513,7 @@ export interface StandingsEntry {
   name: string
   abbreviation: string
   flagEmoji: string
+  teamLogo?: string
   played: number
   w: number
   d: number
@@ -521,7 +522,7 @@ export interface StandingsEntry {
   ga: number
   gd: number
   pts: number
-  advanceStatus: 'advance' | 'bubble' | 'eliminated' | null
+  advanceStatus: 'champions' | 'europa' | 'conference' | 'playoff' | 'relegation_playoff' | 'relegation' | 'advance' | 'bubble' | 'eliminated' | null
 }
 
 export interface StandingsGroup {
@@ -545,18 +546,28 @@ export async function fetchStandings(sport = 'soccer', league = 'fifa.world'): P
       const abbr = String(team?.abbreviation ?? '')
       const noteDesc = String((e.note as Record<string, unknown>)?.description ?? '').toLowerCase()
       let advanceStatus: StandingsEntry['advanceStatus'] = null
-      if (noteDesc.includes('advance') || noteDesc.includes('round of')) advanceStatus = 'advance'
+      if (noteDesc.includes('champions league')) advanceStatus = 'champions'
+      else if (noteDesc.includes('europa league')) advanceStatus = 'europa'
+      else if (noteDesc.includes('conference league')) advanceStatus = 'conference'
+      else if (noteDesc.includes('relegation playoff') || noteDesc.includes('relegation play-off')) advanceStatus = 'relegation_playoff'
+      else if (noteDesc.includes('relegation')) advanceStatus = 'relegation'
+      else if (noteDesc.includes('advance') || noteDesc.includes('round of')) advanceStatus = 'advance'
       else if (noteDesc.includes('best') || noteDesc.includes('bubble')) advanceStatus = 'bubble'
       else if (noteDesc.includes('eliminat')) advanceStatus = 'eliminated'
+      else if (noteDesc.includes('playoff') || noteDesc.includes('play-off') || noteDesc.includes('qualify')) advanceStatus = 'playoff'
+
+      const logos = (team?.logos as Record<string, unknown>[]) ?? []
+      const teamLogo = logos[0]?.href as string | undefined
 
       return {
         teamId: String(team?.id ?? ''),
         name: String(team?.displayName ?? abbr),
         abbreviation: abbr,
         flagEmoji: flagEmoji(abbr),
+        teamLogo,
         played: getStat('gamesPlayed'),
         w: getStat('wins'),
-        d: getStat('ties'),
+        d: getStat('ties') || getStat('otLosses'),
         l: getStat('losses'),
         gf: getStat('pointsFor'),
         ga: getStat('pointsAgainst'),
@@ -564,7 +575,11 @@ export async function fetchStandings(sport = 'soccer', league = 'fifa.world'): P
         pts: getStat('points'),
         advanceStatus,
       }
-    }).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf)
+    }).sort((a, b) =>
+      (sport === 'basketball' || sport === 'baseball')
+        ? (b.w - a.w || a.l - b.l)
+        : (b.pts - a.pts || b.gd - a.gd || b.gf - a.gf)
+    )
     if (entries.length > 0) groups.push({ name: String(group.name ?? ''), entries })
   }
   return groups

@@ -123,7 +123,11 @@ export function registerIpcHandlers(win: BrowserWindow) {
     )
   })
   ipcMain.handle('get-teams', async (_, sport: string, league: string) => fetchTeams(sport, league))
-  ipcMain.handle('get-news-feed', () => fetchNewsFeed())
+  ipcMain.handle('get-news-feed', (_, leagueId?: string) => {
+    const id = leagueId ?? getActiveLeagueId()
+    const cfg = getLeagueConfig(id)
+    return fetchNewsFeed(cfg.espnSport, id)
+  })
   ipcMain.handle('get-article-html', (_, url: string) => fetchArticleHtml(url))
   ipcMain.handle('get-leaders', (_, season: number) => fetchLeaders(season))
   ipcMain.handle('open-url', (_, url: string) => shell.openExternal(url))

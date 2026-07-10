@@ -60,11 +60,12 @@ const CARET_H = 10   // px above the card
 
 export default function App() {
   useMatches()
-  const { todayMatches, upcomingMatches, settings, activeTab, setActiveTab, setSettings, setTodayMatches } = useMatchStore()
+  const { todayMatches, upcomingMatches, settings, activeTab, setActiveTab, setSettings, setTodayMatches, setUpcomingMatches } = useMatchStore()
   const [caretX, setCaretX] = useState(250)
   const [castDevices, setCastDevices] = useState<CastDevice[]>([])
   const [matchesLoading, setMatchesLoading] = useState(true)
   const [navStack, setNavStack] = useState<NavEntry[]>([{ type: 'main' }])
+  const [bracketFetchedMatches, setBracketFetchedMatches] = useState<Match[]>([])
   const current = navStack[navStack.length - 1]
   const push = useCallback((e: NavEntry) => setNavStack(s => [...s, e]), [])
   const back = useCallback(() => setNavStack(s => s.length > 1 ? s.slice(0, -1) : s), [])
@@ -167,6 +168,7 @@ export default function App() {
   const todayPre = todayMatches.filter((m) => m.status === 'pre')
   const todayPost = todayMatches.filter((m) => m.status === 'post')
   const isScheduleToday = isSameDay(scheduleDate, new Date())
+  const outOfSeason = !matchesLoading && todayMatches.length === 0 && upcomingMatches.length === 0
   const handleToggleMatch = useCallback((matchId: string, homeAbbr: string, awayAbbr: string) => {
     const subbed = isMatchSubscribed(matchId, homeAbbr, awayAbbr, settings)
     if (subbed) {
@@ -194,12 +196,23 @@ export default function App() {
     window.api.setActiveLeague(leagueId)
     setSettings({ ...settings, activeLeagueId: leagueId })
     setTodayMatches([])
+    setUpcomingMatches([])
     setMatchesLoading(true)
     setScheduleDate(new Date())
     setNavStack([{ type: 'main' }])
-    setActiveTab('scoreboard')
+    window.api.getUpcomingMatches(7).then((m) => {
+      const typed = m as Match[]
+      if (typed?.length) setUpcomingMatches(typed)
+    })
+    // Keep current tab if valid for the new league, else fall back to scoreboard
+    const nl = getLeague(leagueId)
+    const tabOk = activeTab === 'scoreboard' || activeTab === 'news' ||
+      (activeTab === 'standings' && nl.hasStandings) ||
+      (activeTab === 'bracket' && nl.hasBracket) ||
+      (activeTab === 'leaders' && nl.hasLeaders)
+    if (!tabOk) setActiveTab('scoreboard')
     setShowLeaguePicker(false)
-  }, [settings, setSettings, setTodayMatches, setActiveTab])
+  }, [settings, setSettings, setTodayMatches, setUpcomingMatches, setActiveTab, activeTab])
   const handleSetEnabledLeagues = useCallback((ids: string[]) => {
     window.api.setEnabledLeagues(ids)
     setSettings({ ...settings, enabledLeagueIds: ids })
@@ -224,6 +237,20 @@ export default function App() {
   const handleTeamClick = useCallback((teamId: string, teamName: string, flagEmoji: string) => {
     if (teamId) push({ type: 'team', teamId, teamName, flagEmoji })
   }, [push])
+  const handleBracketMatchClick = useCallback(async (matchId: string, date: string) => {
+    const existing = [...todayMatches, ...upcomingMatches, ...(scheduleDayMatches ?? []), ...bracketFetchedMatches].find(m => m.id === matchId)
+    if (!existing) {
+      try {
+        const dateStr = fmtDateParam(new Date(date))
+        const dayMatches = await window.api.getMatchesByDate(dateStr) as Match[]
+        setBracketFetchedMatches(prev => {
+          const newOnes = dayMatches.filter(m => !prev.some(p => p.id === m.id))
+          return newOnes.length ? [...prev, ...newOnes] : prev
+        })
+      } catch {}
+    }
+    push({ type: 'match', matchId })
+  }, [todayMatches, upcomingMatches, scheduleDayMatches, bracketFetchedMatches, push])
   const handlePlayerClick = useCallback((playerId: string, playerName: string, position: string, teamFlag: string, teamAbbr: string) => {
     if (playerId) push({ type: 'player', playerId, playerName, position, teamFlag, teamAbbr })
   }, [push])
@@ -235,7 +262,7 @@ export default function App() {
 
   const selectedMatchId = current.type === 'match' ? current.matchId : null
   const selectedMatch = selectedMatchId
-    ? [...todayMatches, ...upcomingMatches, ...(scheduleDayMatches ?? [])].find((m) => m.id === selectedMatchId) ?? null
+    ? [...todayMatches, ...upcomingMatches, ...(scheduleDayMatches ?? []), ...bracketFetchedMatches].find((m) => m.id === selectedMatchId) ?? null
     : null
 
   const castingDevice = castDevices.find((d) => d.status?.isPlaying) ?? null
@@ -323,6 +350,7 @@ export default function App() {
                 if (!showLeaguePicker && leaguePickerBtnRef.current) {
                   const r = leaguePickerBtnRef.current.getBoundingClientRect()
                   setPickerPos({ top: r.bottom + 10, left: r.left })
+                  window.api.resizePanel?.(9999) // expand before dropdown renders
                 }
                 setShowLeaguePicker(v => !v)
               }}
@@ -350,38 +378,55 @@ export default function App() {
                 border: '1px solid rgba(255,255,255,0.13)', borderRadius: '14px',
                 padding: '8px', minWidth: '210px',
                 boxShadow: '0 16px 48px rgba(0,0,0,0.7)',
-                maxHeight: 'calc(100vh - 90px)', overflowY: 'auto',
+                maxHeight: `calc(100vh - ${pickerPos.top + 16}px)`, overflowY: 'auto',
               }}>
-                {SPORT_GROUPS.map((group) => {
-                  const groupLeagues = LEAGUES.filter((l) => l.sport === group.sport)
+                {(() => {
+                  const renderLeagueBtn = (league: typeof LEAGUES[0]) => {
+                    const isActive = league.id === activeLeagueId
+                    const isEnabled = (settings.enabledLeagueIds ?? ['fifa.world']).includes(league.id)
+                    return (
+                      <button
+                        key={league.id}
+                        onClick={() => handleSetActiveLeague(league.id)}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '9px',
+                          width: '100%', padding: '7px 10px', borderRadius: '8px',
+                          background: isActive ? 'rgba(255,255,255,0.1)' : 'transparent',
+                          border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                        }}
+                      >
+                        <span style={{ fontSize: '16px', lineHeight: 1, flexShrink: 0 }}>{league.icon}</span>
+                        <span style={{ fontSize: '12px', fontWeight: isActive ? 700 : 400, color: isActive ? '#fff' : 'rgba(255,255,255,0.6)', flex: 1 }}>{league.name}</span>
+                        {isEnabled && !isActive && (
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'rgba(74,222,128,0.7)', flexShrink: 0 }} />
+                        )}
+                      </button>
+                    )
+                  }
+                  const wcLeague = LEAGUES.find(l => l.id === 'fifa.world')!
+                  const nonSoccerGroups = SPORT_GROUPS.filter(g => g.sport !== 'soccer')
+                  const soccerLeagues = LEAGUES.filter(l => l.sport === 'soccer' && l.id !== 'fifa.world')
                   return (
-                    <div key={group.sport} style={{ marginBottom: '4px' }}>
-                      <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 8px 4px' }}>{group.label}</p>
-                      {groupLeagues.map((league) => {
-                        const isActive = league.id === activeLeagueId
-                        const isEnabled = (settings.enabledLeagueIds ?? ['fifa.world']).includes(league.id)
-                        return (
-                          <button
-                            key={league.id}
-                            onClick={() => handleSetActiveLeague(league.id)}
-                            style={{
-                              display: 'flex', alignItems: 'center', gap: '9px',
-                              width: '100%', padding: '7px 10px', borderRadius: '8px',
-                              background: isActive ? 'rgba(255,255,255,0.1)' : 'transparent',
-                              border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-                            }}
-                          >
-                            <span style={{ fontSize: '16px', lineHeight: 1, flexShrink: 0 }}>{league.icon}</span>
-                            <span style={{ fontSize: '12px', fontWeight: isActive ? 700 : 400, color: isActive ? '#fff' : 'rgba(255,255,255,0.6)', flex: 1 }}>{league.name}</span>
-                            {isEnabled && !isActive && (
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'rgba(74,222,128,0.7)', flexShrink: 0 }} />
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
+                    <>
+                      {/* World Cup pinned at top */}
+                      {renderLeagueBtn(wcLeague)}
+                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)', margin: '4px 8px' }} />
+                      {/* Non-soccer sports */}
+                      {nonSoccerGroups.map((group) => (
+                        <div key={group.sport} style={{ marginBottom: '2px' }}>
+                          <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 8px 4px' }}>{group.label}</p>
+                          {LEAGUES.filter(l => l.sport === group.sport).map(renderLeagueBtn)}
+                        </div>
+                      ))}
+                      {/* Soccer leagues at bottom */}
+                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)', margin: '4px 8px' }} />
+                      <div>
+                        <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 8px 4px' }}>Soccer</p>
+                        {soccerLeagues.map(renderLeagueBtn)}
+                      </div>
+                    </>
                   )
-                })}
+                })()}
               </div>
             )}
           </div>
@@ -645,7 +690,12 @@ export default function App() {
                     <span style={{ fontSize: '40px' }}>{activeLeague.scoreEmoji}</span>
                     {matchesLoading
                       ? <p style={{ color: 'rgba(255,255,255,0.22)', fontSize: '13px', margin: 0 }}>Loading matches…</p>
-                      : <p style={{ color: 'rgba(255,255,255,0.28)', fontSize: '13px', margin: 0 }}>No matches today</p>}
+                      : outOfSeason
+                        ? <>
+                            <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', fontWeight: 600, margin: 0 }}>Not in season</p>
+                            <p style={{ color: 'rgba(255,255,255,0.2)', fontSize: '11px', margin: 0 }}>Use the arrows to browse past matches</p>
+                          </>
+                        : <p style={{ color: 'rgba(255,255,255,0.28)', fontSize: '13px', margin: 0 }}>No matches today</p>}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -682,14 +732,14 @@ export default function App() {
           {/* STANDINGS */}
           {activeTab === 'standings' && (
             <div style={{ padding: `14px ${PAD}px 16px` }}>
-              <GroupStandings onTeamClick={handleTeamClick} favoriteTeams={settings.favoriteTeams} />
+              <GroupStandings onTeamClick={handleTeamClick} favoriteTeams={settings.favoriteTeams} leagueId={activeLeagueId} sport={activeLeague.sport} />
             </div>
           )}
 
           {/* BRACKET */}
           {activeTab === 'bracket' && (
             <div style={{ padding: `14px ${PAD}px 16px` }}>
-              <Bracket onTeamClick={handleTeamClick} favoriteTeams={settings.favoriteTeams} />
+              <Bracket onTeamClick={handleTeamClick} onMatchClick={handleBracketMatchClick} favoriteTeams={settings.favoriteTeams} />
             </div>
           )}
 
@@ -700,7 +750,7 @@ export default function App() {
 
           {/* NEWS */}
           {activeTab === 'news' && (
-            <NewsFeed onOpenArticle={(url, title) => push({ type: 'article', url, title })} />
+            <NewsFeed onOpenArticle={(url, title) => push({ type: 'article', url, title })} leagueId={activeLeagueId} />
           )}
 
           </>)}

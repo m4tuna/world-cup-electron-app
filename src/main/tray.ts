@@ -15,24 +15,47 @@ function teamLabel(team: Match['homeTeam']): string {
   return team.flagEmoji === '🏳️' ? team.abbreviation : team.flagEmoji
 }
 
+function formatMatchScore(m: Match): string {
+  const detail = (m.statusDetail ?? '').toLowerCase()
+  let suffix: string
+  if (detail.includes('half time') || detail.includes('halftime') || detail === 'ht') {
+    suffix = ' HT'
+  } else if (detail.includes('delay') || detail.includes('suspend') || detail.includes('interrupt')) {
+    suffix = ' ⏸'
+  } else if (detail.includes('end of period') || detail.includes('end period')) {
+    suffix = ' ET'
+  } else if (m.clock) {
+    suffix = ` ${m.clock}`
+  } else {
+    suffix = ''
+  }
+  return `${teamLabel(m.homeTeam)} ${m.homeScore}-${m.awayScore} ${teamLabel(m.awayTeam)}${suffix}`
+}
+
 function buildTitle(liveMatches: Match[]) {
-  if (!liveMatches.length) return '⚽'
-  return liveMatches.map((m) => {
-    const detail = (m.statusDetail ?? '').toLowerCase()
-    let suffix: string
-    if (detail.includes('half time') || detail.includes('halftime') || detail === 'ht') {
-      suffix = '  HT'
-    } else if (detail.includes('delay') || detail.includes('suspend') || detail.includes('interrupt')) {
-      suffix = '  ⏸'
-    } else if (detail.includes('end of period') || detail.includes('end period')) {
-      suffix = '  ET'
-    } else if (m.clock) {
-      suffix = `  ${m.clock}`
+  if (!liveMatches.length) return ''
+
+  const SEP = '   '
+  // Emoji chars render ~2× wide — weight them at 2 chars, ASCII at 1
+  const displayLen = (s: string) => [...s].reduce((n, c) => n + (c.codePointAt(0)! > 0x2000 ? 2 : 1), 0)
+  const MAX_DISPLAY = 52 // ~fits 2–4 scores depending on length
+
+  const parts: string[] = []
+  let overflow = 0
+
+  for (const m of liveMatches) {
+    const part = formatMatchScore(m)
+    const candidate = parts.length ? parts.join(SEP) + SEP + part : part
+    if (parts.length === 0 || displayLen(candidate) <= MAX_DISPLAY) {
+      parts.push(part)
     } else {
-      suffix = ''
+      overflow++
     }
-    return `${teamLabel(m.homeTeam)} ${m.homeScore}-${m.awayScore} ${teamLabel(m.awayTeam)}${suffix}`
-  }).join('   ')
+  }
+
+  let title = parts.join(SEP)
+  if (overflow > 0) title += `  +${overflow}`
+  return title
 }
 
 export function getTrayBounds(): Rectangle | null {
@@ -44,7 +67,11 @@ export function createTray(win: BrowserWindow, onShow: () => void) {
 
   const iconPath = getIconPath()
   let icon = nativeImage.createFromPath(iconPath)
-  if (icon.isEmpty()) icon = nativeImage.createEmpty()
+  if (icon.isEmpty()) {
+    icon = nativeImage.createEmpty()
+  } else {
+    icon = icon.resize({ width: 18, height: 18 })
+  }
 
   // Mark as template so macOS auto-colors it for light/dark menu bar
   icon.setTemplateImage(true)

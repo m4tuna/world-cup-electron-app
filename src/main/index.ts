@@ -1,5 +1,6 @@
-import { app, BrowserWindow, shell, screen, ipcMain, session } from 'electron'
+import { app, BrowserWindow, globalShortcut, shell, screen, ipcMain, session } from 'electron'
 import path from 'path'
+import fs from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { createTray, getTrayBounds } from './tray'
 import { startPolling, stopPolling } from './poller'
@@ -118,6 +119,18 @@ ipcMain.on('panel:set-width', (_, desiredW: number) => {
   }
 })
 
+function loadShortcut(appId: string, fallback: string): string {
+  const configPath = is.dev
+    ? path.join(process.cwd(), '..', 'shortcuts.json')
+    : path.join(app.getPath('appData'), 'electron-vibes', 'shortcuts.json')
+  try {
+    const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+    return cfg[appId] ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.m42.worldcup-notifier')
   app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
@@ -130,8 +143,14 @@ app.whenReady().then(() => {
     if (!win.isDestroyed()) win.webContents.send('cast:devices', devices)
   })
 
+  const shortcut = loadShortcut('worldcup-notifier', 'CommandOrControl+Shift+S')
+  globalShortcut.register(shortcut, () => {
+    if (mainWindow?.isVisible()) mainWindow.hide()
+    else showPanel()
+  })
+
   app.on('activate', () => showPanel())
 })
 
-app.on('before-quit', () => { isQuitting = true; stopPolling(); stopDiscovery() })
+app.on('before-quit', () => { isQuitting = true; globalShortcut.unregisterAll(); stopPolling(); stopDiscovery() })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })

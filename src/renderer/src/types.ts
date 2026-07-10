@@ -65,6 +65,7 @@ export interface StandingsEntry {
   name: string
   abbreviation: string
   flagEmoji: string
+  teamLogo?: string
   played: number
   w: number
   d: number
@@ -73,7 +74,7 @@ export interface StandingsEntry {
   ga: number
   gd: number
   pts: number
-  advanceStatus: 'advance' | 'bubble' | 'eliminated' | null
+  advanceStatus: 'champions' | 'europa' | 'conference' | 'playoff' | 'relegation_playoff' | 'relegation' | 'advance' | 'bubble' | 'eliminated' | null
 }
 
 export interface StandingsGroup {

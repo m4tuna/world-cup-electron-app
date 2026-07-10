@@ -42,7 +42,7 @@ declare global {
       openNotificationPrefs: () => Promise<void>
       previewNotification: (event: string) => Promise<void>
       onEventSound: (cb: (soundId: string) => void) => () => void
-      getNewsFeed: () => Promise<unknown[]>
+      getNewsFeed: (leagueId?: string) => Promise<unknown[]>
       getArticleHtml: (url: string) => Promise<string>
       getLeaders: (season: number) => Promise<unknown[]>
       setFavoriteTeams: (abbrs: string[]) => Promise<void>

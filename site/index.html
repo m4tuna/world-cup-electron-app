@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Cup Notifier — Live scores in your Mac menu bar</title>
+  <meta name="description" content="A free macOS menu bar app for live World Cup 2026 scores, notifications, and match details. Also covers Premier League, NBA, NHL, and 9 more leagues.">
+  <meta property="og:title" content="World Cup Notifier">
+  <meta property="og:description" content="Live World Cup 2026 scores, right in your Mac menu bar. Free.">
+  <meta property="og:image" content="img/icon.png">
+  <link rel="icon" href="img/icon.png">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #000;
+      --text: #f5f5f7;
+      --muted: #6e6e73;
+      --border: rgba(255, 255, 255, 0.08);
+      --surface: #0a0a0f;
+      --green: #34c759;
+      --green-dim: rgba(52, 199, 89, 0.12);
+      --green-border: rgba(52, 199, 89, 0.25);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ─────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px;
+      height: 52px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .nav-brand img {
+      width: 22px;
+      height: 22px;
+      filter: brightness(0) invert(1);
+      opacity: 0.85;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      text-decoration: none;
+      border-radius: 980px;
+      font-weight: 600;
+      transition: opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.8; }
+
+    .btn-sm {
+      background: #fff;
+      color: #000;
+      padding: 7px 18px;
+      font-size: 13px;
+    }
+
+    .btn-lg {
+      background: #fff;
+      color: #000;
+      padding: 15px 36px;
+      font-size: 17px;
+    }
+
+    /* ── HERO ────────────────────────────── */
+    .hero {
+      text-align: center;
+      padding: 96px 24px 72px;
+      max-width: 740px;
+      margin: 0 auto;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green-dim);
+      border: 1px solid var(--green-border);
+      color: var(--green);
+      padding: 6px 15px;
+      border-radius: 980px;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      margin-bottom: 36px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+      animation: blink 1.6s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    h1 {
+      font-size: clamp(42px, 8vw, 72px);
+      font-weight: 700;
+      letter-spacing: -0.045em;
+      line-height: 1.04;
+      color: var(--text);
+      margin-bottom: 22px;
+    }
+
+    .hero-sub {
+      font-size: 19px;
+      color: var(--muted);
+      line-height: 1.55;
+      max-width: 520px;
+      margin: 0 auto 44px;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .req {
+      font-size: 12px;
+      color: #3a3a3c;
+    }
+
+    .dl-count {
+      font-size: 13px;
+      color: rgba(255,255,255,0.3);
+      margin-top: 4px;
+    }
+
+    /* download icon */
+    .dl-icon {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    /* ── SCREENSHOTS ─────────────────────── */
+    .screenshots {
+      max-width: 960px;
+      margin: 0 auto 80px;
+      padding: 0 24px;
+    }
+
+    .ss-main {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .ss-main img {
+      max-width: 440px;
+      width: 100%;
+      border-radius: 14px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        0 40px 100px rgba(0, 0, 0, 0.75);
+    }
+
+    .ss-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .ss-strip img {
+      width: 100%;
+      border-radius: 10px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.06),
+        0 16px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    /* ── FEATURES ────────────────────────── */
+    .features {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 0 24px 100px;
+    }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .feat {
+      background: var(--surface);
+      padding: 36px 32px;
+    }
+
+    .feat-icon {
+      font-size: 30px;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    .feat-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .feat-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── LEAGUES ─────────────────────────── */
+    .leagues {
+      text-align: center;
+      padding: 0 24px 100px;
+    }
+
+    .section-eyebrow {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #3a3a3c;
+      margin-bottom: 22px;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .pill {
+      background: #111;
+      border: 1px solid rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.65);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 15px;
+      border-radius: 980px;
+    }
+
+    /* ── FOOTER ──────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-copy {
+      font-size: 12px;
+      color: #3a3a3c;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 22px;
+    }
+
+    .footer-links a {
+      font-size: 12px;
+      color: #3a3a3c;
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+
+    .footer-links a:hover { color: rgba(255,255,255,0.6); }
+
+    /* ── RESPONSIVE ──────────────────────── */
+    @media (max-width: 640px) {
+      nav { padding: 0 20px; }
+
+      .hero { padding: 72px 20px 56px; }
+      .hero-sub { font-size: 17px; }
+
+      .ss-strip { grid-template-columns: 1fr; }
+
+      .grid-2x2 { grid-template-columns: 1fr; }
+
+      footer {
+        padding: 24px 20px;
+        justify-content: center;
+        text-align: center;
+      }
+
+      .footer-links { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-brand">
+    <img src="img/icon.png" alt="">
+    World Cup Notifier
+  </a>
+  <a href="downloads/WorldCupNotifier.dmg" class="btn btn-sm" id="nav-dl">
+    <svg class="dl-icon" viewBox="0 0 16 16"><path d="M8 1v9M4 7l4 4 4-4M2 13h12"/></svg>
+    Download
+  </a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="live-badge">
+    <span class="dot"></span>
+    World Cup 2026 · Live Now
+  </div>
+
+  <h1>Live scores.<br>Right in your menu bar.</h1>
+
+  <p class="hero-sub">
+    World Cup 2026, Premier League, NBA, NHL, and 9 more leagues —
+    always one click away, never in your way.
+  </p>
+
+  <div class="hero-cta">
+    <a href="downloads/WorldCupNotifier.dmg" class="btn btn-lg" id="hero-dl">
+      <svg class="dl-icon" viewBox="0 0 16 16"><path d="M8 1v9M4 7l4 4 4-4M2 13h12"/></svg>
+      Download for Mac
+    </a>
+    <p class="dl-count" id="dl-count" style="display:none">⬇ <span id="dl-num"></span> downloads</p>
+    <span class="req">macOS 12 or later &nbsp;·&nbsp; Apple Silicon &nbsp;·&nbsp; Free</span>
+  </div>
+</section>
+
+<!-- SCREENSHOTS -->
+<div class="screenshots">
+  <div class="ss-main">
+    <img src="img/ss2.png" alt="World Cup Notifier open from the macOS menu bar">
+  </div>
+  <div class="ss-strip">
+    <img src="img/ss.png" alt="Live scores view">
+    <img src="img/ss3.png" alt="Full knockout bracket">
+    <img src="img/ss4.png" alt="Player leaders and stats">
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features">
+  <div class="grid-2x2">
+    <div class="feat">
+      <span class="feat-icon">⚽</span>
+      <div class="feat-title">Live score ticker</div>
+      <div class="feat-desc">The current score appears directly in your menu bar and updates in real time — no app switching needed.</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🔔</span>
+      <div class="feat-title">Smart notifications</div>
+      <div class="feat-desc">Get notified before kickoff, on every goal, and at half time — only for the teams and leagues you follow.</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">📊</span>
+      <div class="feat-title">Deep match detail</div>
+      <div class="feat-desc">Live play-by-play, starting lineups, momentum stats, full knockout bracket, and group standings.</div>
+    </div>
+    <div class="feat">
+      <span class="feat-icon">🌍</span>
+      <div class="feat-title">12 leagues</div>
+      <div class="feat-desc">Soccer, basketball, baseball, hockey. Switch sports in one tap right from inside the panel.</div>
+    </div>
+  </div>
+</section>
+
+<!-- LEAGUES -->
+<section class="leagues">
+  <p class="section-eyebrow">Covered leagues</p>
+  <div class="pills">
+    <span class="pill">🏆 World Cup 2026</span>
+    <span class="pill">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League</span>
+    <span class="pill">🇪🇸 La Liga</span>
+    <span class="pill">🇮🇹 Serie A</span>
+    <span class="pill">🇩🇪 Bundesliga</span>
+    <span class="pill">🇫🇷 Ligue 1</span>
+    <span class="pill">⭐ Champions League</span>
+    <span class="pill">🇺🇸 MLS</span>
+    <span class="pill">🇲🇽 Liga MX</span>
+    <span class="pill">🏀 NBA</span>
+    <span class="pill">⚾ MLB</span>
+    <span class="pill">🏒 NHL</span>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span class="footer-copy">© 2026 World Cup Notifier</span>
+  <div class="footer-links">
+    <a href="https://github.com/m4tuna/world-cup-electron-app" target="_blank" rel="noopener">GitHub</a>
+    <a href="https://github.com/m4tuna" target="_blank" rel="noopener">@m4tuna</a>
+  </div>
+</footer>
+
+<script>
+  // Dim the download buttons on non-Mac so visitors don't get confused
+  const isMac = /Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent)
+  if (!isMac) {
+    document.querySelectorAll('#hero-dl, #nav-dl').forEach(el => {
+      el.style.opacity = '0.35'
+      el.style.pointerEvents = 'none'
+      el.style.cursor = 'default'
+    })
+    const req = document.querySelector('.req')
+    if (req) req.textContent = 'macOS only — open this page on a Mac to download'
+  }
+
+  // Downloads counter from GitHub Releases
+  ;(async () => {
+    const GITHUB_REPO = 'm4tuna/world-cup-electron-app'
+    try {
+      const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases`)
+      if (!res.ok) return
+      const releases = await res.json()
+      const total = releases.reduce((t, r) =>
+        t + r.assets.reduce((s, a) => s + a.download_count, 0), 0)
+      if (total === 0) return
+      const fmt = n => n >= 1e6 ? (n/1e6).toFixed(1).replace('.0','') + 'M'
+                     : n >= 1e3 ? (n/1e3).toFixed(1).replace('.0','') + 'k'
+                     : String(n)
+      document.getElementById('dl-num').textContent = fmt(total)
+      document.getElementById('dl-count').style.display = 'block'
+    } catch {}
+  })()
+</script>
+
+</body>
+</html>

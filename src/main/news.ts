@@ -108,19 +108,97 @@ function parseRss(xml: string, source: string): NewsItem[] {
   return items
 }
 
-export async function fetchNewsFeed(): Promise<NewsItem[]> {
-  const [bbc, guardian] = await Promise.allSettled([
-    httpGet('https://feeds.bbci.co.uk/sport/football/world-cup/rss.xml'),
-    httpGet('https://www.theguardian.com/football/rss'),
-  ])
+interface FeedSource { url: string; source: string }
 
-  const bbcItems = bbc.status === 'fulfilled' ? parseRss(bbc.value, 'BBC Sport') : []
-  const guardianItems = guardian.status === 'fulfilled' ? parseRss(guardian.value, 'The Guardian') : []
+function feedsForLeague(sport: string, leagueId: string): FeedSource[] {
+  if (sport === 'soccer') {
+    if (leagueId === 'fifa.world') {
+      return [
+        { url: 'https://feeds.bbci.co.uk/sport/football/world-cup/rss.xml', source: 'BBC Sport' },
+        { url: 'https://www.theguardian.com/football/world-cup-2026/rss', source: 'The Guardian' },
+      ]
+    }
+    if (leagueId === 'eng.1') {
+      return [
+        { url: 'https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml', source: 'BBC Sport' },
+        { url: 'https://www.theguardian.com/football/premierleague/rss', source: 'The Guardian' },
+      ]
+    }
+    if (leagueId === 'esp.1') {
+      return [
+        { url: 'https://www.theguardian.com/football/laliga/rss', source: 'The Guardian' },
+        { url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', source: 'BBC Sport' },
+      ]
+    }
+    if (leagueId === 'ita.1') {
+      return [
+        { url: 'https://www.theguardian.com/football/serieafootball/rss', source: 'The Guardian' },
+        { url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', source: 'BBC Sport' },
+      ]
+    }
+    if (leagueId === 'ger.1') {
+      return [
+        { url: 'https://www.theguardian.com/football/bundesligafootball/rss', source: 'The Guardian' },
+        { url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', source: 'BBC Sport' },
+      ]
+    }
+    if (leagueId === 'fra.1') {
+      return [
+        { url: 'https://www.theguardian.com/football/ligue1football/rss', source: 'The Guardian' },
+        { url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', source: 'BBC Sport' },
+      ]
+    }
+    if (leagueId === 'uefa.champions') {
+      return [
+        { url: 'https://feeds.bbci.co.uk/sport/football/european/rss.xml', source: 'BBC Sport' },
+        { url: 'https://www.theguardian.com/football/championsleague/rss', source: 'The Guardian' },
+      ]
+    }
+    // MLS, Liga MX, other soccer
+    return [
+      { url: 'https://www.espn.com/espn/rss/soccer/news', source: 'ESPN' },
+      { url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', source: 'BBC Sport' },
+    ]
+  }
+  if (sport === 'basketball') {
+    return [
+      { url: 'https://www.espn.com/espn/rss/nba/news', source: 'ESPN' },
+      { url: 'https://www.theguardian.com/sport/nba/rss', source: 'The Guardian' },
+    ]
+  }
+  if (sport === 'baseball') {
+    return [
+      { url: 'https://www.espn.com/espn/rss/mlb/news', source: 'ESPN' },
+    ]
+  }
+  if (sport === 'hockey') {
+    return [
+      { url: 'https://www.espn.com/espn/rss/nhl/news', source: 'ESPN' },
+    ]
+  }
+  // fallback: general soccer
+  return [
+    { url: 'https://feeds.bbci.co.uk/sport/football/rss.xml', source: 'BBC Sport' },
+    { url: 'https://www.theguardian.com/football/rss', source: 'The Guardian' },
+  ]
+}
 
-  // Merge, deduplicate by title, sort newest first
+export async function fetchNewsFeed(sport = 'soccer', leagueId = 'fifa.world'): Promise<NewsItem[]> {
+  const feeds = feedsForLeague(sport, leagueId)
+  const results = await Promise.allSettled(feeds.map((f) => httpGet(f.url)))
+
+  const allItems: NewsItem[] = []
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i]
+    if (r.status === 'fulfilled') {
+      allItems.push(...parseRss(r.value, feeds[i].source))
+    }
+  }
+
+  // Deduplicate by title prefix, sort newest first
   const seen = new Set<string>()
   const merged: NewsItem[] = []
-  for (const item of [...bbcItems, ...guardianItems]) {
+  for (const item of allItems) {
     const key = item.title.toLowerCase().slice(0, 60)
     if (!seen.has(key)) { seen.add(key); merged.push(item) }
   }

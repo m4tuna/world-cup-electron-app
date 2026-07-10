@@ -12,6 +12,7 @@ interface NewsItem {
 
 interface Props {
   onOpenArticle: (url: string, title: string) => void
+  leagueId?: string
 }
 
 
@@ -27,11 +28,7 @@ function timeAgo(pubDate: string): string {
   return `${Math.floor(hrs / 24)}d ago`
 }
 
-async function loadFeed(): Promise<NewsItem[]> {
-  return window.api.getNewsFeed() as Promise<NewsItem[]>
-}
-
-export default function NewsFeed({ onOpenArticle }: Props) {
+export default function NewsFeed({ onOpenArticle, leagueId }: Props) {
   const [items, setItems] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -39,10 +36,10 @@ export default function NewsFeed({ onOpenArticle }: Props) {
   useEffect(() => {
     setLoading(true)
     setError(false)
-    loadFeed()
+    ;(window.api.getNewsFeed(leagueId) as Promise<NewsItem[]>)
       .then((feed) => { setItems(feed); setLoading(false) })
       .catch(() => { setError(true); setLoading(false) })
-  }, [])
+  }, [leagueId])
 
   if (loading) {
     return (

@@ -35,6 +35,14 @@ function fmtDate(dateStr: string) {
   )
 }
 
+function fmtCompactTime(dateStr: string) {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  const datePart = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const timePart = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return `${datePart} · ${timePart}`
+}
+
 // ── World Cup Trophy SVG ──────────────────────────────────────────────
 function TrophySVG({ size = 40 }: { size?: number }) {
   const h = Math.round(size * 1.4)
@@ -93,39 +101,52 @@ function TrophySVG({ size = 40 }: { size?: number }) {
 }
 
 type TeamClickFn = (teamId: string, teamName: string, flagEmoji: string) => void
+type MatchClickFn = (matchId: string, date: string) => void
 
 // ── Compact match card ────────────────────────────────────────────────
-function CompactCard({ m, isFinal, onTeamClick, favoriteTeams }: { m: BracketMatchup; isFinal?: boolean; onTeamClick?: TeamClickFn; favoriteTeams?: string[] }) {
+function CompactCard({ m, isFinal, onTeamClick, onMatchClick, favoriteTeams }: { m: BracketMatchup; isFinal?: boolean; onTeamClick?: TeamClickFn; onMatchClick?: MatchClickFn; favoriteTeams?: string[] }) {
+  const [hovered, setHovered] = useState(false)
   const isPost = m.status === 'post'
   const isLive = m.status === 'in'
   const homeWins = isPost && (m.home.winner ?? false)
   const awayWins = isPost && (m.away.winner ?? false)
   const showScore = isPost || isLive
 
+  const bothReal = !isSlot(m.home.abbreviation) && !!m.home.id && !isSlot(m.away.abbreviation) && !!m.away.id && !!m.id
+  const cardClickable = bothReal && !!onMatchClick
+
   const borderColor = isFinal
-    ? 'rgba(251,191,36,0.5)'
-    : isLive ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.1)'
+    ? cardClickable && hovered ? 'rgba(251,191,36,0.7)' : 'rgba(251,191,36,0.5)'
+    : isLive ? cardClickable && hovered ? 'rgba(34,197,94,0.65)' : 'rgba(34,197,94,0.45)'
+    : cardClickable && hovered ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.1)'
   const bgColor = isFinal
-    ? 'rgba(251,191,36,0.05)'
-    : isLive ? 'rgba(34,197,94,0.05)' : 'rgba(255,255,255,0.03)'
+    ? cardClickable && hovered ? 'rgba(251,191,36,0.09)' : 'rgba(251,191,36,0.05)'
+    : isLive ? cardClickable && hovered ? 'rgba(34,197,94,0.09)' : 'rgba(34,197,94,0.05)'
+    : cardClickable && hovered ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)'
   const shadow = isFinal
     ? '0 0 18px rgba(251,191,36,0.15), 0 2px 8px rgba(0,0,0,0.4)'
     : isLive ? '0 0 12px rgba(34,197,94,0.18), 0 2px 8px rgba(0,0,0,0.4)' : '0 1px 4px rgba(0,0,0,0.3)'
 
   return (
-    <div style={{
-      width: '100%',
-      border: `1px solid ${borderColor}`,
-      borderRadius: '9px',
-      overflow: 'hidden',
-      background: bgColor,
-      boxShadow: shadow,
-    }}>
+    <div
+      onClick={cardClickable ? (e) => { e.stopPropagation(); onMatchClick!(m.id, m.date) } : undefined}
+      onMouseEnter={cardClickable ? () => setHovered(true) : undefined}
+      onMouseLeave={cardClickable ? () => setHovered(false) : undefined}
+      style={{
+        width: '100%',
+        border: `1px solid ${borderColor}`,
+        borderRadius: '9px',
+        overflow: 'hidden',
+        background: bgColor,
+        boxShadow: shadow,
+        cursor: cardClickable ? 'pointer' : 'default',
+        transition: 'border-color 0.12s, background 0.12s',
+      }}>
       {([m.home, m.away] as BracketTeam[]).map((team, ti) => {
         const wins = ti === 0 ? homeWins : awayWins
         const loses = ti === 0 ? awayWins : homeWins
         const slot = isSlot(team.abbreviation)
-        const canClick = !slot && !!team.id && !!onTeamClick
+        const canClick = !cardClickable && !slot && !!team.id && !!onTeamClick
         const isFav = !!favoriteTeams?.length && !slot && favoriteTeams.includes(team.abbreviation)
         return (
           <div
@@ -182,6 +203,18 @@ function CompactCard({ m, isFinal, onTeamClick, favoriteTeams }: { m: BracketMat
           </div>
         )
       })}
+      {m.status === 'pre' && m.date && (
+        <div style={{
+          borderTop: '1px solid rgba(255,255,255,0.05)',
+          padding: '4px 9px',
+          fontSize: '8px',
+          color: 'rgba(255,255,255,0.3)',
+          letterSpacing: '0.02em',
+          textAlign: 'center',
+        }}>
+          {fmtCompactTime(m.date)}
+        </div>
+      )}
     </div>
   )
 }
@@ -301,7 +334,7 @@ function RoundLabel({
 }
 
 // ── Full horizontal bracket tree ──────────────────────────────────────
-function BracketTree({ rounds, onTeamClick, favoriteTeams }: { rounds: BracketRound[]; onTeamClick?: TeamClickFn; favoriteTeams?: string[] }) {
+function BracketTree({ rounds, onTeamClick, onMatchClick, favoriteTeams }: { rounds: BracketRound[]; onTeamClick?: TeamClickFn; onMatchClick?: MatchClickFn; favoriteTeams?: string[] }) {
   if (rounds.length === 0) return null
 
   const firstCount = rounds[0].matchups.length
@@ -336,7 +369,7 @@ function BracketTree({ rounds, onTeamClick, favoriteTeams }: { rounds: BracketRo
                     key={m.id}
                     style={{ height: slotH, display: 'flex', alignItems: 'center', padding: '4px 2px' }}
                   >
-                    <CompactCard m={m} isFinal={isFinal} onTeamClick={onTeamClick} favoriteTeams={favoriteTeams} />
+                    <CompactCard m={m} isFinal={isFinal} onTeamClick={onTeamClick} onMatchClick={onMatchClick} favoriteTeams={favoriteTeams} />
                   </div>
                 ))}
               </div>
@@ -357,16 +390,31 @@ function BracketTree({ rounds, onTeamClick, favoriteTeams }: { rounds: BracketRo
 }
 
 // ── Standalone card for 3rd place ─────────────────────────────────────
-function StandaloneCard({ m, onTeamClick, favoriteTeams }: { m: BracketMatchup; onTeamClick?: TeamClickFn; favoriteTeams?: string[] }) {
+function StandaloneCard({ m, onTeamClick, onMatchClick, favoriteTeams }: { m: BracketMatchup; onTeamClick?: TeamClickFn; onMatchClick?: MatchClickFn; favoriteTeams?: string[] }) {
+  const [hovered, setHovered] = useState(false)
   const isPost = m.status === 'post'
   const isLive = m.status === 'in'
   const homeWins = isPost && (m.home.winner ?? false)
   const awayWins = isPost && (m.away.winner ?? false)
   const showScore = isPost || isLive
-  const accent = isLive ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.08)'
+
+  const bothReal = !isSlot(m.home.abbreviation) && !!m.home.id && !isSlot(m.away.abbreviation) && !!m.away.id && !!m.id
+  const cardClickable = bothReal && !!onMatchClick
+  const accent = isLive
+    ? cardClickable && hovered ? 'rgba(34,197,94,0.5)' : 'rgba(34,197,94,0.3)'
+    : cardClickable && hovered ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.08)'
 
   return (
-    <div style={{ borderRadius: '11px', overflow: 'hidden', border: `1px solid ${accent}`, background: 'rgba(255,255,255,0.02)' }}>
+    <div
+      onClick={cardClickable ? (e) => { e.stopPropagation(); onMatchClick!(m.id, m.date) } : undefined}
+      onMouseEnter={cardClickable ? () => setHovered(true) : undefined}
+      onMouseLeave={cardClickable ? () => setHovered(false) : undefined}
+      style={{
+        borderRadius: '11px', overflow: 'hidden', border: `1px solid ${accent}`,
+        background: cardClickable && hovered ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.02)',
+        cursor: cardClickable ? 'pointer' : 'default',
+        transition: 'border-color 0.12s, background 0.12s',
+      }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 12px', background: 'rgba(255,255,255,0.03)', borderBottom: `1px solid ${accent}` }}>
         <span style={{ fontSize: '9px', fontWeight: 700, color: isLive ? 'rgba(34,197,94,0.9)' : 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
           {isLive ? '● Live' : '3rd Place'}
@@ -377,7 +425,7 @@ function StandaloneCard({ m, onTeamClick, favoriteTeams }: { m: BracketMatchup; 
         const wins = ti === 0 ? homeWins : awayWins
         const loses = ti === 0 ? awayWins : homeWins
         const slot = isSlot(team.abbreviation)
-        const canClick = !slot && !!team.id && !!onTeamClick
+        const canClick = !cardClickable && !slot && !!team.id && !!onTeamClick
         const isFav = !!favoriteTeams?.length && !slot && favoriteTeams.includes(team.abbreviation)
         return (
           <div key={ti}
@@ -412,7 +460,7 @@ function StandaloneCard({ m, onTeamClick, favoriteTeams }: { m: BracketMatchup; 
 // ── Main ──────────────────────────────────────────────────────────────
 const BRACKET_ORDER = ['Round of 32', 'Round of 16', 'Quarterfinals', 'Semifinals', 'Final']
 
-export default function Bracket({ onTeamClick, favoriteTeams }: { onTeamClick?: TeamClickFn; favoriteTeams?: string[] }) {
+export default function Bracket({ onTeamClick, onMatchClick, favoriteTeams }: { onTeamClick?: TeamClickFn; onMatchClick?: MatchClickFn; favoriteTeams?: string[] }) {
   const [rounds, setRounds] = useState<BracketRound[]>([])
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState(false)
@@ -492,7 +540,7 @@ export default function Bracket({ onTeamClick, favoriteTeams }: { onTeamClick?: 
         </button>
       </div>
 
-      <BracketTree rounds={bracketRounds} onTeamClick={onTeamClick} favoriteTeams={favoriteTeams} />
+      <BracketTree rounds={bracketRounds} onTeamClick={onTeamClick} onMatchClick={onMatchClick} favoriteTeams={favoriteTeams} />
 
       {thirdPlace && thirdPlace.matchups.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -501,7 +549,7 @@ export default function Bracket({ onTeamClick, favoriteTeams }: { onTeamClick?: 
             <span style={{ fontSize: '8px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>3rd Place</span>
             <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.07)' }} />
           </div>
-          {thirdPlace.matchups.map((m, i) => <StandaloneCard key={m.id || i} m={m} onTeamClick={onTeamClick} favoriteTeams={favoriteTeams} />)}
+          {thirdPlace.matchups.map((m, i) => <StandaloneCard key={m.id || i} m={m} onTeamClick={onTeamClick} onMatchClick={onMatchClick} favoriteTeams={favoriteTeams} />)}
         </div>
       )}
     </div>
