@@ -21,12 +21,17 @@ const POS_RANK: Record<string, number> = { GK: 0, G: 0, D: 1, DB: 1, CB: 1, LB: 
 
 export default function TeamPage({
   teamId, teamName, flagEmoji, onBack, onPlayerClick,
+  leagueId, favoriteTeams, teamSubscriptions, onToggleFollow,
 }: {
   teamId: string
   teamName: string
   flagEmoji: string
   onBack: () => void
   onPlayerClick?: (playerId: string, name: string, position: string, teamFlag: string, teamAbbr: string) => void
+  leagueId: string
+  favoriteTeams: string[]
+  teamSubscriptions: Record<string, string[]>
+  onToggleFollow: (abbr: string) => void
 }) {
   const [data, setData] = useState<TeamData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -40,6 +45,8 @@ export default function TeamPage({
   }, [teamId])
 
   const abbr = data?.abbreviation || ''
+  const currentFavs = leagueId === 'fifa.world' ? favoriteTeams : (teamSubscriptions[leagueId] ?? [])
+  const isFollowed = abbr ? currentFavs.includes(abbr) : false
 
   // Group athletes by position
   const grouped = new Map<string, TeamAthlete[]>()
@@ -77,6 +84,22 @@ export default function TeamPage({
               <div>
                 <p style={{ fontSize: '22px', fontWeight: 900, color: '#fff', margin: 0, letterSpacing: '-0.02em', lineHeight: 1 }}>{data?.name || teamName}</p>
                 <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.4)', margin: '4px 0 0', letterSpacing: '0.04em' }}>{abbr}</p>
+                {abbr && (
+                  <button
+                    onClick={() => onToggleFollow(abbr)}
+                    style={{
+                      marginTop: '10px',
+                      padding: '5px 14px',
+                      borderRadius: '20px',
+                      border: `1px solid ${isFollowed ? 'rgba(74,222,128,0.4)' : 'rgba(255,255,255,0.2)'}`,
+                      background: isFollowed ? 'rgba(74,222,128,0.15)' : 'rgba(255,255,255,0.06)',
+                      color: isFollowed ? 'rgba(74,222,128,0.9)' : 'rgba(255,255,255,0.6)',
+                      fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                    }}
+                  >
+                    {isFollowed ? '★ Following' : '☆ Follow'}
+                  </button>
+                )}
               </div>
             </div>
 

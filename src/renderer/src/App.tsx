@@ -85,6 +85,9 @@ export default function App() {
 
   const activeLeagueId = settings.activeLeagueId ?? 'fifa.world'
   const activeLeague = getLeague(activeLeagueId)
+  const effectiveFavTeams = activeLeagueId === 'fifa.world'
+    ? (settings.favoriteTeams ?? [])
+    : ((settings.teamSubscriptions ?? {})[activeLeagueId] ?? [])
   const visibleTabs = ALL_TABS.filter((t) =>
     t.alwaysShow ||
     (t.id === 'standings' && activeLeague.hasStandings) ||
@@ -221,6 +224,18 @@ export default function App() {
     window.api.setTeamSubscriptions(subs)
     setSettings({ ...settings, teamSubscriptions: subs })
   }, [settings, setSettings])
+  const handleToggleTeamFollow = useCallback((abbr: string) => {
+    if (activeLeagueId === 'fifa.world') {
+      const favs = settings.favoriteTeams ?? []
+      const next = favs.includes(abbr) ? favs.filter(a => a !== abbr) : [...favs, abbr]
+      handleSetFavoriteTeams(next)
+    } else {
+      const subs = settings.teamSubscriptions ?? {}
+      const current = subs[activeLeagueId] ?? []
+      const next = current.includes(abbr) ? current.filter(a => a !== abbr) : [...current, abbr]
+      handleSetTeamSubscriptions({ ...subs, [activeLeagueId]: next })
+    }
+  }, [activeLeagueId, settings, handleSetFavoriteTeams, handleSetTeamSubscriptions])
   const handleSetPhoneNotifyEnabled = (v: boolean) => {
     window.api.setPhoneNotifyEnabled(v)
     setSettings({ ...settings, phoneNotifyEnabled: v })
@@ -546,6 +561,10 @@ export default function App() {
               flagEmoji={current.flagEmoji}
               onBack={back}
               onPlayerClick={handlePlayerClick}
+              leagueId={activeLeagueId}
+              favoriteTeams={settings.favoriteTeams ?? []}
+              teamSubscriptions={settings.teamSubscriptions ?? {}}
+              onToggleFollow={handleToggleTeamFollow}
             />
           ) : current.type === 'match' && selectedMatch ? (
             <MatchDetail
@@ -700,16 +719,16 @@ export default function App() {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {liveMatches.map((m) => (
-                      <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={settings.favoriteTeams} />
+                      <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={effectiveFavTeams} />
                     ))}
                     {todayPre.map((m) => (
-                      <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={settings.favoriteTeams} />
+                      <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={effectiveFavTeams} />
                     ))}
                     {todayPost.length > 0 && (
                       <>
                         <div style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(255,255,255,0.2)', textTransform: 'uppercase', letterSpacing: '0.1em', paddingLeft: '2px' }}>Final</div>
                         {todayPost.map((m) => (
-                          <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={settings.favoriteTeams} dimmed />
+                          <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={effectiveFavTeams} dimmed />
                         ))}
                       </>
                     )}
@@ -720,7 +739,7 @@ export default function App() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {scheduleDisplayMatches.map((m) => (
-                    <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={settings.favoriteTeams} dimmed={m.status === 'post'} />
+                    <MatchCard key={m.id} match={m} isUnsubscribed={!isMatchSubscribed(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation, settings)} onToggle={() => handleToggleMatch(m.id, m.homeTeam.abbreviation, m.awayTeam.abbreviation)} onClick={() => push({ type: 'match', matchId: m.id })} onTeamClick={handleTeamClick} onPlayerClick={handlePlayerClick} favoriteTeams={effectiveFavTeams} dimmed={m.status === 'post'} />
                   ))}
                 </div>
               )}
@@ -732,14 +751,14 @@ export default function App() {
           {/* STANDINGS */}
           {activeTab === 'standings' && (
             <div style={{ padding: `14px ${PAD}px 16px` }}>
-              <GroupStandings onTeamClick={handleTeamClick} favoriteTeams={settings.favoriteTeams} leagueId={activeLeagueId} sport={activeLeague.sport} />
+              <GroupStandings onTeamClick={handleTeamClick} favoriteTeams={effectiveFavTeams} leagueId={activeLeagueId} sport={activeLeague.sport} />
             </div>
           )}
 
           {/* BRACKET */}
           {activeTab === 'bracket' && (
             <div style={{ padding: `14px ${PAD}px 16px` }}>
-              <Bracket onTeamClick={handleTeamClick} onMatchClick={handleBracketMatchClick} favoriteTeams={settings.favoriteTeams} />
+              <Bracket onTeamClick={handleTeamClick} onMatchClick={handleBracketMatchClick} favoriteTeams={effectiveFavTeams} />
             </div>
           )}
 
