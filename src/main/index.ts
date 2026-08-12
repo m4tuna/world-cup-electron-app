@@ -2,6 +2,7 @@ import { app, BrowserWindow, globalShortcut, shell, screen, ipcMain, session } f
 import path from 'path'
 import fs from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { autoUpdater } from 'electron-updater'
 import { createTray, getTrayBounds } from './tray'
 import { startPolling, stopPolling } from './poller'
 import { registerIpcHandlers } from './ipc'
@@ -132,7 +133,7 @@ function loadShortcut(appId: string, fallback: string): string {
 }
 
 app.whenReady().then(() => {
-  electronApp.setAppUserModelId('com.m42.worldcup-notifier')
+  electronApp.setAppUserModelId('com.m42.sportsball')
   app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
 
   const win = createWindow()
@@ -148,6 +149,25 @@ app.whenReady().then(() => {
     if (mainWindow?.isVisible()) mainWindow.hide()
     else showPanel()
   })
+
+  if (!is.dev) {
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.checkForUpdates()
+    autoUpdater.on('update-available', (info) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send('update:available', info.version)
+    })
+    autoUpdater.on('download-progress', (progress) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send('update:progress', progress)
+    })
+    autoUpdater.on('update-downloaded', (info) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send('update:ready', info.version)
+    })
+    setInterval(() => { autoUpdater.checkForUpdates().catch(() => {}) }, 60 * 60 * 1000)
+  }
 
   app.on('activate', () => showPanel())
 })

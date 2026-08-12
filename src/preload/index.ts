@@ -73,6 +73,23 @@ const api = {
     ipcRenderer.on('play-event-sound', handler)
     return () => ipcRenderer.off('play-event-sound', handler)
   },
+  onUpdateAvailable: (cb: (version: string) => void) => {
+    const h = (_: unknown, v: string) => cb(v)
+    ipcRenderer.on('update:available', h)
+    return () => ipcRenderer.off('update:available', h)
+  },
+  onUpdateProgress: (cb: (p: { percent: number; bytesPerSecond: number; transferred: number; total: number }) => void) => {
+    const h = (_: unknown, p: unknown) => cb(p as { percent: number; bytesPerSecond: number; transferred: number; total: number })
+    ipcRenderer.on('update:progress', h)
+    return () => ipcRenderer.off('update:progress', h)
+  },
+  onUpdateReady: (cb: (version: string) => void) => {
+    const h = (_: unknown, v: string) => cb(v)
+    ipcRenderer.on('update:ready', h)
+    return () => ipcRenderer.off('update:ready', h)
+  },
+  installUpdate: () => ipcRenderer.invoke('app:install-update'),
+  downloadUpdate: () => ipcRenderer.invoke('app:download-update'),
 }
 
 if (process.contextIsolated) {

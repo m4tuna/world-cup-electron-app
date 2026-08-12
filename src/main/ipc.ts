@@ -1,4 +1,5 @@
 import { ipcMain, BrowserWindow, shell, Notification } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { execFile } from 'child_process'
 import { fetchUpcomingMatches, fetchMatchSummary, fetchStandings, fetchBracket, fetchMatchesWithGoals, fetchTeamPage, fetchPlayerPage, fetchLeaders, fetchTeams } from './api'
 import { fetchNewsFeed, fetchArticleHtml } from './news'
@@ -116,7 +117,7 @@ export function registerIpcHandlers(win: BrowserWindow) {
   })
   ipcMain.handle('test-phone-notification', () => {
     sendPhoneNotification(
-      '⚽ Test — World Cup Notifier',
+      '⚽ Test — Sportsball',
       'Phone notifications are working! 🎉',
       'soccer,white_check_mark',
       'default',
@@ -150,5 +151,12 @@ export function registerIpcHandlers(win: BrowserWindow) {
   ipcMain.handle('set-team-subscriptions', (_, subs: Record<string, string[]>) => {
     setTeamSubscriptions(subs)
     win.webContents.send('settings:update', getSettings())
+  })
+
+  ipcMain.handle('app:install-update', () => {
+    autoUpdater.quitAndInstall(false, true)
+  })
+  ipcMain.handle('app:download-update', () => {
+    autoUpdater.checkForUpdates().catch(() => {})
   })
 }
