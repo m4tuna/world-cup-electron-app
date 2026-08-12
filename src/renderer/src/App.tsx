@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
+import UpdateOverlay from './components/UpdateOverlay'
 import { useMatchStore } from './store/matchStore'
 import { useMatches } from './hooks/useMatches'
 import MatchCard from './components/MatchCard'
@@ -83,6 +84,10 @@ export default function App() {
   const fixedRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null)
+  const [updateProgress, setUpdateProgress] = useState<{ percent: number; bytesPerSecond: number; transferred: number; total: number } | null>(null)
+  const [showUpdate, setShowUpdate] = useState(false)
+
   const activeLeagueId = settings.activeLeagueId ?? 'fifa.world'
   const activeLeague = getLeague(activeLeagueId)
   const effectiveFavTeams = activeLeagueId === 'fifa.world'
@@ -103,6 +108,17 @@ export default function App() {
     }
     window.electron?.ipcRenderer?.on('panel:caret', handler)
     return () => window.electron?.ipcRenderer?.removeListener('panel:caret', handler)
+  }, [])
+
+  useEffect(() => {
+    const offAvail = window.api.onUpdateAvailable?.((v) => { setUpdateVersion(v); setShowUpdate(true) })
+    const offProg = window.api.onUpdateProgress?.((p) => setUpdateProgress(p))
+    const offReady = window.api.onUpdateReady?.((v) => {
+      setUpdateVersion(v)
+      setUpdateProgress({ percent: 100, bytesPerSecond: 0, transferred: 0, total: 0 })
+      setShowUpdate(true)
+    })
+    return () => { offAvail?.(); offProg?.(); offReady?.() }
   }, [])
 
   // Mark loading done when first match data arrives from the poller
@@ -775,6 +791,15 @@ export default function App() {
           </>)}
         </div>
       </div>
+
+      {showUpdate && updateVersion && (
+        <UpdateOverlay
+          version={updateVersion}
+          progress={updateProgress}
+          onCancel={() => setShowUpdate(false)}
+          onRestart={() => { setShowUpdate(false); window.api.installUpdate?.() }}
+        />
+      )}
     </div>
   )
 }

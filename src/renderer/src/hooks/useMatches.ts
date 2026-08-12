@@ -53,6 +53,11 @@ declare global {
       setActiveLeague: (leagueId: string) => Promise<void>
       setEnabledLeagues: (ids: string[]) => Promise<void>
       setTeamSubscriptions: (subs: Record<string, string[]>) => Promise<void>
+      onUpdateAvailable?: (cb: (version: string) => void) => () => void
+      onUpdateProgress?: (cb: (p: { percent: number; bytesPerSecond: number; transferred: number; total: number }) => void) => () => void
+      onUpdateReady?: (cb: (version: string) => void) => () => void
+      installUpdate?: () => Promise<void>
+      downloadUpdate?: () => Promise<void>
     }
   }
 }

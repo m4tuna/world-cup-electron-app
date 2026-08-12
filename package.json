@@ -1,13 +1,13 @@
 {
-  "name": "worldcup-notifier",
+  "name": "sportsball",
   "version": "1.0.0",
-  "description": "World Cup 2026 match notifier for macOS",
+  "description": "Multi-sport live scores tray app for macOS",
   "main": "./out/main/index.js",
   "homepage": ".",
   "scripts": {
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
-    "build": "electron-vite build && electron-builder && cp dist/*.dmg ../catalog/public/downloads/WorldCupNotifier.dmg",
+    "build": "electron-vite build && electron-builder && cp dist/*.dmg ../catalog/public/downloads/Sportsball.dmg",
     "build:unpack": "electron-vite build && electron-builder --dir",
     "preview": "electron-vite preview"
   },
@@ -15,6 +15,7 @@
     "@mozilla/readability": "^0.6.0",
     "castv2": "^0.1.10",
     "electron-store": "^8.2.0",
+    "electron-updater": "^6.8.9",
     "howler": "^2.2.4",
     "multicast-dns": "^7.2.5",
     "qrcode.react": "^4.2.0",
@@ -42,13 +43,18 @@
     "vite": "^6.2.3"
   },
   "build": {
-    "appId": "com.m42.worldcup-notifier",
-    "productName": "World Cup Notifier",
+    "appId": "com.m42.sportsball",
+    "productName": "Sportsball",
     "afterPack": "afterPack.js",
     "mac": {
       "icon": "resources/icon.icns",
       "category": "public.app-category.sports",
       "target": "dmg"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "m4tuna",
+      "repo": "world-cup-electron-app"
     },
     "dmg": {
       "contents": [

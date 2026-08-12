@@ -1,0 +1,165 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'CLAUDE.md'
+      - '**.md'
+      - '.claude/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump type
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  typecheck:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit -p tsconfig.node.json
+      - run: npx tsc --noEmit -p tsconfig.web.json
+
+  version:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      sha: ${{ steps.bump.outputs.sha }}
+      should_release: ${{ steps.should_release.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Check if release is needed
+        id: should_release
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "needed=yes" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          RANGE="${LAST_TAG:+${LAST_TAG}..}HEAD"
+          if git log --format="%s" $RANGE | grep -qiE "^(feat|fix)(\(.+\))?:|BREAKING CHANGE"; then
+            echo "needed=yes" >> $GITHUB_OUTPUT
+          else
+            echo "needed=no" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Determine bump type
+        id: type
+        if: steps.should_release.outputs.needed == 'yes'
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "bump=${{ github.event.inputs.bump }}" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          RANGE="${LAST_TAG:+${LAST_TAG}..}HEAD"
+          BUMP="patch"
+          while IFS= read -r msg; do
+            if echo "$msg" | grep -qiE "(BREAKING CHANGE|^[^:]+!:)"; then BUMP="major"; break
+            elif echo "$msg" | grep -qiE "^feat(\(.+\))?:"; then [ "$BUMP" != "major" ] && BUMP="minor"; fi
+          done < <(git log --format="%s" $RANGE)
+          echo "bump=$BUMP" >> $GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v4
+        if: steps.should_release.outputs.needed == 'yes'
+        with:
+          node-version: '20'
+
+      - name: Bump version, commit, tag
+        id: bump
+        if: steps.should_release.outputs.needed == 'yes'
+        run: |
+          npm version ${{ steps.type.outputs.bump }} --no-git-tag-version
+          VERSION=$(node -p "require('./package.json').version")
+          git add package.json package-lock.json
+          git commit -m "chore: release v${VERSION} [skip ci]"
+          git tag "v${VERSION}"
+          git push --follow-tags
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
+
+  build-mac:
+    needs: version
+    if: needs.version.outputs.should_release == 'yes'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build DMG
+        run: npx electron-vite build && npx electron-builder --mac --publish never
+
+      - name: Rename DMG
+        run: |
+          DMG=$(ls dist/Sportsball-*.dmg | head -1)
+          cp "$DMG" dist/Sportsball-mac.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            dist/Sportsball-mac.dmg
+            dist/Sportsball-*-mac.zip
+            dist/latest-mac.yml
+          if-no-files-found: error
+
+  release:
+    needs: [version, build-mac]
+    if: needs.version.outputs.should_release == 'yes'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: artifacts/
+
+      - name: Create GitHub Release
+        run: |
+          gh release create "v${VERSION}" \
+            --title "Sportsball v${VERSION}" \
+            --generate-notes \
+            --latest \
+            artifacts/Sportsball-mac.dmg \
+            $(ls artifacts/Sportsball-*-mac.zip 2>/dev/null || true) \
+            artifacts/latest-mac.yml
