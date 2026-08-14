@@ -144,7 +144,7 @@ app.whenReady().then(() => {
     if (!win.isDestroyed()) win.webContents.send('cast:devices', devices)
   })
 
-  const shortcut = loadShortcut('worldcup-notifier', 'CommandOrControl+Shift+S')
+  const shortcut = loadShortcut('sportsball', 'CommandOrControl+Shift+S')
   globalShortcut.register(shortcut, () => {
     if (mainWindow?.isVisible()) mainWindow.hide()
     else showPanel()
