@@ -53,6 +53,7 @@ declare global {
       setActiveLeague: (leagueId: string) => Promise<void>
       setEnabledLeagues: (ids: string[]) => Promise<void>
       setTeamSubscriptions: (subs: Record<string, string[]>) => Promise<void>
+      setFavoriteLeagues: (ids: string[]) => Promise<void>
     }
   }
 }

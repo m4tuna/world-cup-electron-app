@@ -68,6 +68,7 @@ const api = {
   setActiveLeague: (leagueId: string) => ipcRenderer.invoke('set-active-league', leagueId),
   setEnabledLeagues: (ids: string[]) => ipcRenderer.invoke('set-enabled-leagues', ids),
   setTeamSubscriptions: (subs: Record<string, string[]>) => ipcRenderer.invoke('set-team-subscriptions', subs),
+  setFavoriteLeagues: (ids: string[]) => ipcRenderer.invoke('set-favorite-leagues', ids),
   onEventSound: (cb: (soundId: string) => void) => {
     const handler = (_: unknown, soundId: string) => cb(soundId)
     ipcRenderer.on('play-event-sound', handler)

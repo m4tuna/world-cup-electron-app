@@ -123,6 +123,7 @@ export interface Settings {
   notifyHalfTime: EventNotif
   notifyFullTime: EventNotif
   favoriteTeams: string[]
+  favoriteLeagues: string[]
   phoneNotifyEnabled: boolean
   expoPushToken: string
   activeLeagueId: string
