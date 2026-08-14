@@ -10,7 +10,7 @@ import {
   getWatchProviderUrl, setWatchProviderUrl, getWatchMethod, setWatchMethod,
   setNotifyEvent, setFavoriteTeams, setPhoneNotifyEnabled, setExpoPushToken,
   getActiveLeagueId, setActiveLeagueId, getEnabledLeagueIds, setEnabledLeagueIds,
-  getTeamSubscriptions, setTeamSubscriptions,
+  getTeamSubscriptions, setTeamSubscriptions, setFavoriteLeagues,
 } from './store'
 import { getLeagueConfig } from './leagues'
 import { getCachedMatches, triggerPoll } from './poller'
@@ -150,6 +150,10 @@ export function registerIpcHandlers(win: BrowserWindow) {
   })
   ipcMain.handle('set-team-subscriptions', (_, subs: Record<string, string[]>) => {
     setTeamSubscriptions(subs)
+    win.webContents.send('settings:update', getSettings())
+  })
+  ipcMain.handle('set-favorite-leagues', (_, ids: string[]) => {
+    setFavoriteLeagues(ids)
     win.webContents.send('settings:update', getSettings())
   })
 

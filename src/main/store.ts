@@ -20,6 +20,7 @@ interface Schema {
   notifyHalfTime: EventNotif
   notifyFullTime: EventNotif
   favoriteTeams: string[]
+  favoriteLeagues: string[]
   phoneNotifyEnabled: boolean
   expoPushToken: string
   activeLeagueId: string
@@ -41,6 +42,7 @@ export const store = new Store<Schema>({
     notifyHalfTime: { enabled: false, native: true, sound: false, soundId: 'chime' },
     notifyFullTime: { enabled: true, native: true, sound: true, soundId: 'chime' },
     favoriteTeams: [],
+    favoriteLeagues: [],
     phoneNotifyEnabled: false,
     expoPushToken: '',
     activeLeagueId: 'fifa.world',
@@ -61,6 +63,7 @@ export function getSettings() {
     notifyHalfTime: store.get('notifyHalfTime'),
     notifyFullTime: store.get('notifyFullTime'),
     favoriteTeams: store.get('favoriteTeams'),
+    favoriteLeagues: store.get('favoriteLeagues'),
     phoneNotifyEnabled: store.get('phoneNotifyEnabled'),
     expoPushToken: store.get('expoPushToken'),
     activeLeagueId: store.get('activeLeagueId'),
@@ -70,6 +73,8 @@ export function getSettings() {
 }
 
 export function setFavoriteTeams(abbrs: string[]) { store.set('favoriteTeams', abbrs) }
+export function getFavoriteLeagues() { return store.get('favoriteLeagues') }
+export function setFavoriteLeagues(ids: string[]) { store.set('favoriteLeagues', ids) }
 
 export function getActiveLeagueId() { return store.get('activeLeagueId') }
 export function setActiveLeagueId(id: string) { store.set('activeLeagueId', id) }

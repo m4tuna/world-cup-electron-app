@@ -252,6 +252,12 @@ export default function App() {
       handleSetTeamSubscriptions({ ...subs, [activeLeagueId]: next })
     }
   }, [activeLeagueId, settings, handleSetFavoriteTeams, handleSetTeamSubscriptions])
+  const handleToggleLeagueFavorite = useCallback((leagueId: string) => {
+    const current = settings.favoriteLeagues ?? []
+    const next = current.includes(leagueId) ? current.filter(id => id !== leagueId) : [...current, leagueId]
+    window.api.setFavoriteLeagues(next)
+    setSettings({ ...settings, favoriteLeagues: next })
+  }, [settings, setSettings])
   const handleSetPhoneNotifyEnabled = (v: boolean) => {
     window.api.setPhoneNotifyEnabled(v)
     setSettings({ ...settings, phoneNotifyEnabled: v })
@@ -378,12 +384,19 @@ export default function App() {
             <button
               ref={leaguePickerBtnRef}
               onClick={() => {
-                if (!showLeaguePicker && leaguePickerBtnRef.current) {
-                  const r = leaguePickerBtnRef.current.getBoundingClientRect()
-                  setPickerPos({ top: r.bottom + 10, left: r.left })
-                  window.api.resizePanel?.(9999) // expand before dropdown renders
+                if (showLeaguePicker) {
+                  setShowLeaguePicker(false)
+                  return
                 }
-                setShowLeaguePicker(v => !v)
+                window.api.resizePanel?.(9999)
+                // Wait for native window resize before showing dropdown so it's never clipped
+                setTimeout(() => {
+                  if (leaguePickerBtnRef.current) {
+                    const r = leaguePickerBtnRef.current.getBoundingClientRect()
+                    setPickerPos({ top: r.bottom + 8, left: r.left })
+                  }
+                  setShowLeaguePicker(true)
+                }, 60)
               }}
               style={{
                 display: 'flex', alignItems: 'center', gap: '9px',
@@ -402,64 +415,84 @@ export default function App() {
             </button>
 
             {/* League picker popover — fixed so it escapes overflow:hidden on the card */}
-            {showLeaguePicker && (
-              <div style={{
-                position: 'fixed', top: pickerPos.top, left: pickerPos.left, zIndex: 200,
-                background: 'rgba(14,16,22,0.99)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)',
-                border: '1px solid rgba(255,255,255,0.13)', borderRadius: '14px',
-                padding: '8px', minWidth: '210px',
-                boxShadow: '0 16px 48px rgba(0,0,0,0.7)',
-                maxHeight: `calc(100vh - ${pickerPos.top + 16}px)`, overflowY: 'auto',
-              }}>
-                {(() => {
-                  const renderLeagueBtn = (league: typeof LEAGUES[0]) => {
-                    const isActive = league.id === activeLeagueId
-                    const isEnabled = (settings.enabledLeagueIds ?? ['fifa.world']).includes(league.id)
-                    return (
-                      <button
-                        key={league.id}
-                        onClick={() => handleSetActiveLeague(league.id)}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: '9px',
-                          width: '100%', padding: '7px 10px', borderRadius: '8px',
-                          background: isActive ? 'rgba(255,255,255,0.1)' : 'transparent',
-                          border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-                        }}
+            {showLeaguePicker && (() => {
+              const favLeagueIds = settings.favoriteLeagues ?? []
+              const favLeagues = favLeagueIds.map(id => LEAGUES.find(l => l.id === id)).filter(Boolean) as typeof LEAGUES
+
+              const renderLeagueRow = (league: typeof LEAGUES[0]) => {
+                const isActive = league.id === activeLeagueId
+                const isFav = favLeagueIds.includes(league.id)
+                return (
+                  <div key={league.id} style={{
+                    display: 'flex', alignItems: 'center', borderRadius: '8px',
+                    background: isActive ? 'rgba(255,255,255,0.09)' : 'transparent',
+                  }}>
+                    <button
+                      onClick={() => handleSetActiveLeague(league.id)}
+                      style={{
+                        flex: 1, display: 'flex', alignItems: 'center', gap: '9px',
+                        padding: '7px 4px 7px 10px', background: 'none', border: 'none',
+                        cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: '16px', lineHeight: 1, flexShrink: 0 }}>{league.icon}</span>
+                      <span style={{ fontSize: '12px', fontWeight: isActive ? 700 : 400, color: isActive ? '#fff' : 'rgba(255,255,255,0.65)', flex: 1 }}>{league.name}</span>
+                      {isActive && (
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="rgba(74,222,128,0.85)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      )}
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleToggleLeagueFavorite(league.id) }}
+                      title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                      style={{ padding: '7px 10px', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0, lineHeight: 1 }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24"
+                        fill={isFav ? 'rgba(255,204,0,0.92)' : 'none'}
+                        stroke={isFav ? 'rgba(255,204,0,0.92)' : 'rgba(255,255,255,0.22)'}
+                        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
                       >
-                        <span style={{ fontSize: '16px', lineHeight: 1, flexShrink: 0 }}>{league.icon}</span>
-                        <span style={{ fontSize: '12px', fontWeight: isActive ? 700 : 400, color: isActive ? '#fff' : 'rgba(255,255,255,0.6)', flex: 1 }}>{league.name}</span>
-                        {isEnabled && !isActive && (
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'rgba(74,222,128,0.7)', flexShrink: 0 }} />
-                        )}
-                      </button>
-                    )
-                  }
-                  const wcLeague = LEAGUES.find(l => l.id === 'fifa.world')!
-                  const nonSoccerGroups = SPORT_GROUPS.filter(g => g.sport !== 'soccer')
-                  const soccerLeagues = LEAGUES.filter(l => l.sport === 'soccer' && l.id !== 'fifa.world')
-                  return (
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                      </svg>
+                    </button>
+                  </div>
+                )
+              }
+
+              return (
+                <div style={{
+                  position: 'fixed', top: pickerPos.top, left: pickerPos.left, zIndex: 200,
+                  background: 'rgba(14,16,22,0.99)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)',
+                  border: '1px solid rgba(255,255,255,0.12)', borderRadius: '14px',
+                  padding: '6px', minWidth: '228px', maxWidth: '260px',
+                  boxShadow: '0 20px 60px rgba(0,0,0,0.75)',
+                  maxHeight: '420px', overflowY: 'auto',
+                }}>
+                  {/* Favorites section */}
+                  {favLeagues.length > 0 && (
                     <>
-                      {/* World Cup pinned at top */}
-                      {renderLeagueBtn(wcLeague)}
-                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)', margin: '4px 8px' }} />
-                      {/* Non-soccer sports */}
-                      {nonSoccerGroups.map((group) => (
-                        <div key={group.sport} style={{ marginBottom: '2px' }}>
-                          <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 8px 4px' }}>{group.label}</p>
-                          {LEAGUES.filter(l => l.sport === group.sport).map(renderLeagueBtn)}
-                        </div>
-                      ))}
-                      {/* Soccer leagues at bottom */}
-                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.07)', margin: '4px 8px' }} />
-                      <div>
-                        <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.3)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 8px 4px' }}>Soccer</p>
-                        {soccerLeagues.map(renderLeagueBtn)}
-                      </div>
+                      <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>Favorites</p>
+                      {favLeagues.map(renderLeagueRow)}
+                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '6px 6px' }} />
                     </>
-                  )
-                })()}
-              </div>
-            )}
+                  )}
+                  {/* All leagues by sport group */}
+                  {favLeagues.length > 0 && (
+                    <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>All Leagues</p>
+                  )}
+                  {SPORT_GROUPS.map((group) => {
+                    const groupLeagues = LEAGUES.filter(l => l.sport === group.sport)
+                    return (
+                      <div key={group.sport} style={{ marginBottom: '2px' }}>
+                        <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.22)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 10px 3px' }}>{group.label}</p>
+                        {groupLeagues.map(renderLeagueRow)}
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {liveMatches.length > 0 && (
