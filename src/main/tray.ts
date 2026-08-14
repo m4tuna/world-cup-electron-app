@@ -78,7 +78,7 @@ export function createTray(win: BrowserWindow, onShow: () => void) {
 
   tray = new Tray(icon)
   tray.setTitle(buildTitle([]))
-  tray.setToolTip('World Cup 2026')
+  tray.setToolTip('Sportsball')
 
   // 'mouse-up' is the reliable tray event on macOS; 'click' is not
   tray.on('mouse-up', () => {
@@ -93,7 +93,7 @@ export function createTray(win: BrowserWindow, onShow: () => void) {
   tray.on('right-click', () => {
     tray?.popUpContextMenu(
       Menu.buildFromTemplate([
-        { label: 'Quit World Cup', click: () => app.quit() },
+        { label: 'Quit Sportsball', click: () => app.quit() },
       ])
     )
   })
