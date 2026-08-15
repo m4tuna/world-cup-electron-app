@@ -7,8 +7,6 @@ export interface LeagueConfig {
 }
 
 export const LEAGUE_CONFIGS: LeagueConfig[] = [
-  // Soccer: International
-  { id: 'fifa.world', espnSport: 'soccer', espnLeague: 'fifa.world', notifyOnScore: true, isSoccer: true },
   { id: 'uefa.champions', espnSport: 'soccer', espnLeague: 'uefa.champions', notifyOnScore: true, isSoccer: true },
   { id: 'uefa.europa', espnSport: 'soccer', espnLeague: 'uefa.europa', notifyOnScore: true, isSoccer: true },
   { id: 'uefa.europa.conf', espnSport: 'soccer', espnLeague: 'uefa.europa.conf', notifyOnScore: true, isSoccer: true },
@@ -40,7 +38,7 @@ export const LEAGUE_CONFIGS: LeagueConfig[] = [
   { id: 'usa.1', espnSport: 'soccer', espnLeague: 'usa.1', notifyOnScore: true, isSoccer: true },
   { id: 'usa.open', espnSport: 'soccer', espnLeague: 'usa.open', notifyOnScore: true, isSoccer: true },
   { id: 'mex.1', espnSport: 'soccer', espnLeague: 'mex.1', notifyOnScore: true, isSoccer: true },
-  // Other sports
+  { id: 'fifa.world', espnSport: 'soccer', espnLeague: 'fifa.world', notifyOnScore: true, isSoccer: true },
   { id: 'nba', espnSport: 'basketball', espnLeague: 'nba', notifyOnScore: false, isSoccer: false },
   { id: 'mlb', espnSport: 'baseball', espnLeague: 'mlb', notifyOnScore: false, isSoccer: false },
   { id: 'nhl', espnSport: 'hockey', espnLeague: 'nhl', notifyOnScore: true, isSoccer: false },

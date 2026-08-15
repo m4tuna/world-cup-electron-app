@@ -45,8 +45,8 @@ export const store = new Store<Schema>({
     favoriteLeagues: [],
     phoneNotifyEnabled: false,
     expoPushToken: '',
-    activeLeagueId: 'fifa.world',
-    enabledLeagueIds: ['fifa.world'],
+    activeLeagueId: 'eng.1',
+    enabledLeagueIds: ['eng.1'],
     teamSubscriptions: {},
   },
 })

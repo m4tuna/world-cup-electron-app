@@ -17,8 +17,7 @@ export interface League {
 }
 
 export const LEAGUES: League[] = [
-  // ── Soccer: International ────────────────────────────────────────────
-  { id: 'fifa.world', name: 'World Cup 2026', shortName: 'World Cup', icon: '🏆', sport: 'soccer', espnSport: 'soccer', espnLeague: 'fifa.world', hasStandings: true, hasBracket: true, hasLeaders: true, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
+  // ── Soccer ──────────────────────────────────────────────────────────
   { id: 'uefa.champions', name: 'Champions League', shortName: 'UCL', icon: '🌟', sport: 'soccer', espnSport: 'soccer', espnLeague: 'uefa.champions', hasStandings: true, hasBracket: true, hasLeaders: false, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
   { id: 'uefa.europa', name: 'Europa League', shortName: 'UEL', icon: '🟠', sport: 'soccer', espnSport: 'soccer', espnLeague: 'uefa.europa', hasStandings: true, hasBracket: true, hasLeaders: false, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
   { id: 'uefa.europa.conf', name: 'Conference League', shortName: 'UECL', icon: '🟢', sport: 'soccer', espnSport: 'soccer', espnLeague: 'uefa.europa.conf', hasStandings: true, hasBracket: true, hasLeaders: false, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
@@ -50,6 +49,7 @@ export const LEAGUES: League[] = [
   { id: 'usa.1', name: 'MLS', shortName: 'MLS', icon: '⚽', sport: 'soccer', espnSport: 'soccer', espnLeague: 'usa.1', hasStandings: true, hasBracket: false, hasLeaders: false, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
   { id: 'usa.open', name: 'US Open Cup', shortName: 'US Open Cup', icon: '🏆', sport: 'soccer', espnSport: 'soccer', espnLeague: 'usa.open', hasStandings: false, hasBracket: true, hasLeaders: false, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
   { id: 'mex.1', name: 'Liga MX', shortName: 'Liga MX', icon: '⚽', sport: 'soccer', espnSport: 'soccer', espnLeague: 'mex.1', hasStandings: true, hasBracket: false, hasLeaders: false, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
+  { id: 'fifa.world', name: 'World Cup', shortName: 'World Cup', icon: '🏆', sport: 'soccer', espnSport: 'soccer', espnLeague: 'fifa.world', hasStandings: true, hasBracket: true, hasLeaders: true, notifyOnScore: true, scoreLabel: 'Goal', scoreEmoji: '⚽' },
   // ── Basketball ───────────────────────────────────────────────────────
   { id: 'nba', name: 'NBA', shortName: 'NBA', icon: '🏀', sport: 'basketball', espnSport: 'basketball', espnLeague: 'nba', hasStandings: true, hasBracket: false, hasLeaders: false, notifyOnScore: false, scoreLabel: 'Score', scoreEmoji: '🏀' },
   // ── Baseball ─────────────────────────────────────────────────────────
