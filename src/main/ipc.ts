@@ -50,6 +50,10 @@ export function registerIpcHandlers(win: BrowserWindow) {
     const cfg = getLeagueConfig(getActiveLeagueId())
     return fetchMatchesWithGoals(dateStr, cfg.espnSport, cfg.espnLeague)
   })
+  ipcMain.handle('get-matches-by-date-for-league', async (_, dateStr: string, leagueId: string) => {
+    const cfg = getLeagueConfig(leagueId)
+    return fetchMatchesWithGoals(dateStr, cfg.espnSport, cfg.espnLeague)
+  })
 
   ipcMain.handle('get-prompt-queue', () => getPromptQueue())
   ipcMain.handle('add-prompt', (_, text: string) => {

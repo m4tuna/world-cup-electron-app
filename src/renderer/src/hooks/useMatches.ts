@@ -31,6 +31,7 @@ declare global {
       getStandings: () => Promise<unknown[]>
       getBracket: () => Promise<unknown[]>
       getMatchesByDate: (dateStr: string) => Promise<unknown[]>
+      getMatchesByDateForLeague: (dateStr: string, leagueId: string) => Promise<unknown[]>
       openSpectrum: () => Promise<void>
       openUrl: (url: string) => Promise<void>
       setWatchProviderUrl: (url: string) => Promise<void>
