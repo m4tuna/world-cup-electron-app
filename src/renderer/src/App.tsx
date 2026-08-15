@@ -527,6 +527,8 @@ export default function App() {
                       <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>Favorites</p>
                       {favLeagues.map(renderLeagueRow)}
                       <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '6px 6px' }} />
+                    </>
+                  )}
                   {/* All leagues by sport group → country */}
                   {favLeagues.length > 0 && (
                     <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>All Leagues</p>
