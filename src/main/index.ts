@@ -23,6 +23,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 500,
     height: 700,
+    minHeight: 520,
     show: false,
     frame: false,
     transparent: true,         // lets the caret triangle show against desktop
@@ -97,7 +98,7 @@ ipcMain.on('panel:resize', (_, desiredH: number) => {
   const wa = display.workArea
   const y = Math.round(trayBounds.y + trayBounds.height)
   const maxH = Math.round(wa.y + wa.height - y - 8)
-  const h = Math.min(Math.max(Math.round(desiredH), 200), maxH)
+  const h = Math.min(Math.max(Math.round(desiredH), 520), maxH)
   mainWindow.setSize(panelWidth, h, false)
 })
 

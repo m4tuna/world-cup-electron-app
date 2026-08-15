@@ -490,16 +490,40 @@ export default function App() {
 
               const followingCount = Object.values(settings.teamSubscriptions ?? {}).reduce((n: number, arr) => n + (arr as string[]).length, 0)
 
+              const renderSportColumn = (sports: string[]) => sports.map((sport) => {
+                const group = SPORT_GROUPS.find(g => g.sport === sport)
+                if (!group) return null
+                const groupLeagues = LEAGUES.filter(l => l.sport === sport)
+                const countries = Array.from(new Set(groupLeagues.map(l => l.country)))
+                return (
+                  <div key={sport} style={{ marginBottom: '4px' }}>
+                    <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.22)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 10px 3px' }}>{group.label}</p>
+                    {countries.map(country => {
+                      const countryLeagues = groupLeagues.filter(l => l.country === country)
+                      return (
+                        <div key={country}>
+                          <p style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '5px 10px 1px 14px' }}>{country}</p>
+                          {countryLeagues.map(renderLeagueRow)}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })
+
+              const pickerLeft = Math.min(pickerPos.left, window.innerWidth - 476)
+
               return (
                 <div style={{
-                  position: 'fixed', top: pickerPos.top, left: pickerPos.left, zIndex: 200,
+                  position: 'fixed', top: pickerPos.top, left: pickerLeft, zIndex: 200,
                   background: 'rgba(14,16,22,0.99)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)',
                   border: '1px solid rgba(255,255,255,0.12)', borderRadius: '14px',
-                  padding: '6px', minWidth: '228px', maxWidth: '260px',
+                  padding: '6px', width: '460px',
                   boxShadow: '0 20px 60px rgba(0,0,0,0.75)',
-                  maxHeight: '420px', overflowY: 'auto',
+                  maxHeight: `calc(100vh - ${pickerPos.top + 16}px)`,
+                  display: 'flex', flexDirection: 'column', overflow: 'hidden',
                 }}>
-                  {/* Following — always at very top */}
+                  {/* Following — always at very top (full width) */}
                   <button
                     onClick={() => { handleSetActiveLeague('following'); setShowLeaguePicker(false) }}
                     style={{
@@ -507,6 +531,7 @@ export default function App() {
                       width: '100%', padding: '7px 10px', borderRadius: '8px',
                       background: isFollowingView ? 'rgba(255,255,255,0.09)' : 'transparent',
                       border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                      flexShrink: 0,
                     }}
                   >
                     <span style={{ fontSize: '16px', lineHeight: 1, flexShrink: 0 }}>♥</span>
@@ -520,37 +545,33 @@ export default function App() {
                       </svg>
                     )}
                   </button>
-                  <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '4px 6px' }} />
-                  {/* Favorites section */}
+                  <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '4px 6px', flexShrink: 0 }} />
+
+                  {/* Favorites section (full width) */}
                   {favLeagues.length > 0 && (
-                    <>
+                    <div style={{ flexShrink: 0 }}>
                       <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>Favorites</p>
                       {favLeagues.map(renderLeagueRow)}
                       <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '6px 6px' }} />
-                    </>
+                    </div>
                   )}
-                  {/* All leagues by sport group → country */}
-                  {favLeagues.length > 0 && (
-                    <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>All Leagues</p>
-                  )}
-                  {SPORT_GROUPS.map((group) => {
-                    const groupLeagues = LEAGUES.filter(l => l.sport === group.sport)
-                    const countries = Array.from(new Set(groupLeagues.map(l => l.country)))
-                    return (
-                      <div key={group.sport} style={{ marginBottom: '2px' }}>
-                        <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.22)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 10px 3px' }}>{group.label}</p>
-                        {countries.map(country => {
-                          const countryLeagues = groupLeagues.filter(l => l.country === country)
-                          return (
-                            <div key={country}>
-                              <p style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '5px 10px 1px 12px' }}>{country}</p>
-                              {countryLeagues.map(renderLeagueRow)}
-                            </div>
-                          )
-                        })}
+
+                  {/* Scrollable two-column body */}
+                  <div style={{ overflowY: 'auto', flex: 1 }}>
+                    {favLeagues.length > 0 && (
+                      <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 6px' }}>All Leagues</p>
+                    )}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0' }}>
+                      {/* Left column: Soccer */}
+                      <div style={{ flex: '0 0 55%', borderRight: '1px solid rgba(255,255,255,0.06)', paddingRight: '2px' }}>
+                        {renderSportColumn(['soccer'])}
                       </div>
-                    )
-                  })}
+                      {/* Right column: Basketball, Baseball, Hockey */}
+                      <div style={{ flex: '0 0 45%', paddingLeft: '2px' }}>
+                        {renderSportColumn(['basketball', 'baseball', 'hockey'])}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )
             })()}
