@@ -43,6 +43,7 @@ const api = {
   getStandings: () => ipcRenderer.invoke('get-standings'),
   getBracket: () => ipcRenderer.invoke('get-bracket'),
   getMatchesByDate: (dateStr: string) => ipcRenderer.invoke('get-matches-by-date', dateStr),
+  getMatchesByDateForLeague: (dateStr: string, leagueId: string) => ipcRenderer.invoke('get-matches-by-date-for-league', dateStr, leagueId),
   openSpectrum: () => ipcRenderer.invoke('cast:open-spectrum'),
   setWatchProviderUrl: (url: string) => ipcRenderer.invoke('set-watch-provider-url', url),
   setWatchMethod: (method: 'browser' | 'airplay') => ipcRenderer.invoke('set-watch-method', method),
