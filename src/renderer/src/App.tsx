@@ -21,7 +21,7 @@ import type { Match, CastDevice, EventNotif, Settings } from './types'
 function isMatchSubscribed(matchId: string, homeAbbr: string, awayAbbr: string, s: Settings): boolean {
   if (s.unsubscribedMatches.includes(matchId)) return false
   if (s.subscribedMatches?.includes(matchId)) return true
-  const leagueId = s.activeLeagueId ?? 'fifa.world'
+  const leagueId = s.activeLeagueId ?? 'eng.1'
   const leagueFavs = s.teamSubscriptions?.[leagueId] ?? []
   const globalFavs = leagueId === 'fifa.world' ? (s.favoriteTeams ?? []) : []
   const favTeams = [...new Set([...leagueFavs, ...globalFavs])]
@@ -88,7 +88,7 @@ export default function App() {
   const [updateProgress, setUpdateProgress] = useState<{ percent: number; bytesPerSecond: number; transferred: number; total: number } | null>(null)
   const [showUpdate, setShowUpdate] = useState(false)
 
-  const activeLeagueId = settings.activeLeagueId ?? 'fifa.world'
+  const activeLeagueId = settings.activeLeagueId ?? 'eng.1'
   const activeLeague = getLeague(activeLeagueId)
   const effectiveFavTeams = activeLeagueId === 'fifa.world'
     ? (settings.favoriteTeams ?? [])
