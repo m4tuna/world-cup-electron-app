@@ -39,6 +39,7 @@ export const LEAGUE_CONFIGS: LeagueConfig[] = [
   { id: 'usa.open', espnSport: 'soccer', espnLeague: 'usa.open', notifyOnScore: true, isSoccer: true },
   { id: 'mex.1', espnSport: 'soccer', espnLeague: 'mex.1', notifyOnScore: true, isSoccer: true },
   { id: 'fifa.world', espnSport: 'soccer', espnLeague: 'fifa.world', notifyOnScore: true, isSoccer: true },
+  { id: 'fifa.friendly', espnSport: 'soccer', espnLeague: 'fifa.friendly', notifyOnScore: true, isSoccer: true },
   { id: 'nba', espnSport: 'basketball', espnLeague: 'nba', notifyOnScore: false, isSoccer: false },
   { id: 'mlb', espnSport: 'baseball', espnLeague: 'mlb', notifyOnScore: false, isSoccer: false },
   { id: 'nhl', espnSport: 'hockey', espnLeague: 'nhl', notifyOnScore: true, isSoccer: false },
