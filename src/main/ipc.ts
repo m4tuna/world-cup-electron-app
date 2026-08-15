@@ -132,7 +132,7 @@ export function registerIpcHandlers(win: BrowserWindow) {
   ipcMain.handle('get-article-html', (_, url: string) => fetchArticleHtml(url))
   ipcMain.handle('get-leaders', (_, season: number) => fetchLeaders(season))
   ipcMain.handle('open-url', (_, url: string) => shell.openExternal(url))
-  ipcMain.handle('get-team-page', async (_, teamId: string) => fetchTeamPage(teamId))
+  ipcMain.handle('get-team-page', async (_, teamId: string, espnSport?: string, espnLeague?: string) => fetchTeamPage(teamId, espnSport, espnLeague))
   ipcMain.handle('get-player-page', async (_, playerId: string) => fetchPlayerPage(playerId))
 
   ipcMain.handle('set-active-league', (_, leagueId: string) => {
