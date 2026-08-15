@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { getLeague } from '../lib/leagues'
 
 interface TeamAthlete {
   id: string; name: string; shortName: string
@@ -38,11 +39,12 @@ export default function TeamPage({
 
   useEffect(() => {
     let cancelled = false
-    window.api.getTeamPage(teamId).then((d) => {
+    const league = getLeague(leagueId)
+    window.api.getTeamPage(teamId, league.espnSport, league.espnLeague).then((d) => {
       if (!cancelled) { setData(d as TeamData); setLoading(false) }
     }).catch(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [teamId])
+  }, [teamId, leagueId])
 
   const abbr = data?.abbreviation || ''
   const currentFavs = leagueId === 'fifa.world' ? favoriteTeams : (teamSubscriptions[leagueId] ?? [])
