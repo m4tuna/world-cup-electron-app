@@ -477,16 +477,25 @@ export default function App() {
                       <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '6px 6px' }} />
                     </>
                   )}
-                  {/* All leagues by sport group */}
+                  {/* All leagues by sport group → country */}
                   {favLeagues.length > 0 && (
                     <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>All Leagues</p>
                   )}
                   {SPORT_GROUPS.map((group) => {
                     const groupLeagues = LEAGUES.filter(l => l.sport === group.sport)
+                    const countries = Array.from(new Set(groupLeagues.map(l => l.country)))
                     return (
                       <div key={group.sport} style={{ marginBottom: '2px' }}>
                         <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.22)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 10px 3px' }}>{group.label}</p>
-                        {groupLeagues.map(renderLeagueRow)}
+                        {countries.map(country => {
+                          const countryLeagues = groupLeagues.filter(l => l.country === country)
+                          return (
+                            <div key={country}>
+                              <p style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '5px 10px 1px 12px' }}>{country}</p>
+                              {countryLeagues.map(renderLeagueRow)}
+                            </div>
+                          )
+                        })}
                       </div>
                     )
                   })}
