@@ -43,11 +43,12 @@ const api = {
   getStandings: () => ipcRenderer.invoke('get-standings'),
   getBracket: () => ipcRenderer.invoke('get-bracket'),
   getMatchesByDate: (dateStr: string) => ipcRenderer.invoke('get-matches-by-date', dateStr),
+  getMatchesByDateForLeague: (dateStr: string, leagueId: string) => ipcRenderer.invoke('get-matches-by-date-for-league', dateStr, leagueId),
   openSpectrum: () => ipcRenderer.invoke('cast:open-spectrum'),
   setWatchProviderUrl: (url: string) => ipcRenderer.invoke('set-watch-provider-url', url),
   setWatchMethod: (method: 'browser' | 'airplay') => ipcRenderer.invoke('set-watch-method', method),
   openUrl: (url: string) => ipcRenderer.invoke('open-url', url),
-  getTeamPage: (teamId: string) => ipcRenderer.invoke('get-team-page', teamId),
+  getTeamPage: (teamId: string, espnSport?: string, espnLeague?: string) => ipcRenderer.invoke('get-team-page', teamId, espnSport, espnLeague),
   getPlayerPage: (playerId: string) => ipcRenderer.invoke('get-player-page', playerId),
   onCastDevices: (cb: (devices: unknown[]) => void) => {
     const handler = (_: unknown, devices: unknown[]) => cb(devices)

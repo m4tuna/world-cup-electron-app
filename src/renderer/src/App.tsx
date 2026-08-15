@@ -18,6 +18,8 @@ import ArticleReader from './components/ArticleReader'
 import { LEAGUES, SPORT_GROUPS, getLeague } from './lib/leagues'
 import type { Match, CastDevice, EventNotif, Settings } from './types'
 
+type TaggedMatch = Match & { leagueId: string }
+
 function isMatchSubscribed(matchId: string, homeAbbr: string, awayAbbr: string, s: Settings): boolean {
   if (s.unsubscribedMatches.includes(matchId)) return false
   if (s.subscribedMatches?.includes(matchId)) return true
@@ -76,6 +78,8 @@ export default function App() {
   const [showCalendar, setShowCalendar] = useState(false)
   const [calendarMonth, setCalendarMonth] = useState(() => new Date())
   const [showLeaguePicker, setShowLeaguePicker] = useState(false)
+  const [followingMatches, setFollowingMatches] = useState<TaggedMatch[]>([])
+  const [followingLoading, setFollowingLoading] = useState(false)
   const [pickerPos, setPickerPos] = useState({ top: 60, left: 20 })
   const calendarRef = useRef<HTMLDivElement>(null)
   const calendarBtnRef = useRef<HTMLButtonElement>(null)
@@ -89,16 +93,19 @@ export default function App() {
   const [showUpdate, setShowUpdate] = useState(false)
 
   const activeLeagueId = settings.activeLeagueId ?? 'eng.1'
-  const activeLeague = getLeague(activeLeagueId)
+  const isFollowingView = activeLeagueId === 'following'
+  const activeLeague = isFollowingView ? null : getLeague(activeLeagueId)
   const effectiveFavTeams = activeLeagueId === 'fifa.world'
     ? (settings.favoriteTeams ?? [])
     : ((settings.teamSubscriptions ?? {})[activeLeagueId] ?? [])
-  const visibleTabs = ALL_TABS.filter((t) =>
-    t.alwaysShow ||
-    (t.id === 'standings' && activeLeague.hasStandings) ||
-    (t.id === 'bracket' && activeLeague.hasBracket) ||
-    (t.id === 'leaders' && activeLeague.hasLeaders)
-  )
+  const visibleTabs = isFollowingView
+    ? ALL_TABS.filter((t) => t.id === 'scoreboard')
+    : ALL_TABS.filter((t) =>
+        t.alwaysShow ||
+        (t.id === 'standings' && activeLeague!.hasStandings) ||
+        (t.id === 'bracket' && activeLeague!.hasBracket) ||
+        (t.id === 'leaders' && activeLeague!.hasLeaders)
+      )
 
   useEffect(() => {
     const handler = (_: unknown, x: number) => {
@@ -159,6 +166,31 @@ export default function App() {
     })
   }, [scheduleDate])
 
+  useEffect(() => {
+    if (activeLeagueId !== 'following') return
+    const subs = settings.teamSubscriptions ?? {}
+    const leagueIds = Object.keys(subs).filter((id) => subs[id]?.length > 0)
+    if (leagueIds.length === 0) { setFollowingMatches([]); return }
+    setFollowingLoading(true)
+    const dateStr = fmtDateParam(scheduleDate)
+    Promise.all(
+      leagueIds.map((id) =>
+        window.api.getMatchesByDateForLeague(dateStr, id)
+          .then((ms) => (ms as Match[]).map((m) => ({ ...m, leagueId: id })))
+          .catch(() => [] as TaggedMatch[])
+      )
+    ).then((results) => {
+      const all = results.flat() as TaggedMatch[]
+      const filtered = all.filter((m) => {
+        const favs = subs[m.leagueId] ?? []
+        return favs.includes(m.homeTeam.abbreviation) || favs.includes(m.awayTeam.abbreviation)
+      })
+      filtered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      setFollowingMatches(filtered)
+      setFollowingLoading(false)
+    })
+  }, [activeLeagueId, scheduleDate, settings.teamSubscriptions])
+
   useEffect(() => { setShowCalendar(false); setShowLeaguePicker(false) }, [activeTab, current.type])
 
   useEffect(() => {
@@ -212,26 +244,21 @@ export default function App() {
     setSettings({ ...settings, favoriteTeams: abbrs })
   }
   const handleSetActiveLeague = useCallback((leagueId: string) => {
-    window.api.setActiveLeague(leagueId)
     setSettings({ ...settings, activeLeagueId: leagueId })
+    setScheduleDate(new Date())
+    setNavStack([{ type: 'main' }])
+    setActiveTab('scoreboard')
+    setShowLeaguePicker(false)
+    if (leagueId === 'following') return
+    window.api.setActiveLeague(leagueId)
     setTodayMatches([])
     setUpcomingMatches([])
     setMatchesLoading(true)
-    setScheduleDate(new Date())
-    setNavStack([{ type: 'main' }])
     window.api.getUpcomingMatches(7).then((m) => {
       const typed = m as Match[]
       if (typed?.length) setUpcomingMatches(typed)
     })
-    // Keep current tab if valid for the new league, else fall back to scoreboard
-    const nl = getLeague(leagueId)
-    const tabOk = activeTab === 'scoreboard' || activeTab === 'news' ||
-      (activeTab === 'standings' && nl.hasStandings) ||
-      (activeTab === 'bracket' && nl.hasBracket) ||
-      (activeTab === 'leaders' && nl.hasLeaders)
-    if (!tabOk) setActiveTab('scoreboard')
-    setShowLeaguePicker(false)
-  }, [settings, setSettings, setTodayMatches, setUpcomingMatches, setActiveTab, activeTab])
+  }, [settings, setSettings, setTodayMatches, setUpcomingMatches, setActiveTab])
   const handleSetEnabledLeagues = useCallback((ids: string[]) => {
     window.api.setEnabledLeagues(ids)
     setSettings({ ...settings, enabledLeagueIds: ids })
@@ -316,6 +343,7 @@ export default function App() {
   for (let d = 1; d <= calDaysInMonth; d++) calCells.push(new Date(calYear, calMonthIdx, d))
   const calToday = new Date()
   const isWC = activeLeagueId === 'fifa.world'
+  const followingSubs = settings.teamSubscriptions ?? {}
 
   // ── Shared style constants ─────────────────────────────────────
   const PAD = 20
@@ -323,7 +351,7 @@ export default function App() {
   const BLUR = 'blur(28px) saturate(180%)'
 
   useEffect(() => {
-    const tallTab = activeTab !== 'scoreboard' || !isScheduleToday
+    const tallTab = activeTab !== 'scoreboard' || (!isScheduleToday && !isFollowingView)
     if (current.type !== 'main' || tallTab || showLeaguePicker) {
       window.api.resizePanel?.(9999)
     } else {
@@ -331,7 +359,7 @@ export default function App() {
       const contentH = scrollRef.current?.scrollHeight ?? 0
       window.api.resizePanel?.(CARET_H + fixedH + contentH + 6)
     }
-  }, [current.type, activeTab, todayMatches.length, upcomingMatches.length, castDevices.length, isScheduleToday, matchesLoading, activeLeagueId, showLeaguePicker])
+  }, [current.type, activeTab, todayMatches.length, upcomingMatches.length, castDevices.length, isScheduleToday, matchesLoading, activeLeagueId, showLeaguePicker, isFollowingView, followingMatches.length])
 
   useEffect(() => {
     window.api.setPanelWidth?.(500)
@@ -404,13 +432,13 @@ export default function App() {
                 textAlign: 'left', fontFamily: 'inherit',
               }}
             >
-              <span style={{ fontSize: '20px', lineHeight: 1 }}>{activeLeague.icon}</span>
+              <span style={{ fontSize: '20px', lineHeight: 1 }}>{isFollowingView ? '♥' : activeLeague!.icon}</span>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <p style={{ fontSize: '13px', fontWeight: 700, color: '#fff', lineHeight: 1, letterSpacing: '-0.015em', margin: 0 }}>{activeLeague.name}</p>
+                  <p style={{ fontSize: '13px', fontWeight: 700, color: '#fff', lineHeight: 1, letterSpacing: '-0.015em', margin: 0 }}>{isFollowingView ? 'Following' : activeLeague!.name}</p>
                   <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.3)', lineHeight: 1 }}>▾</span>
                 </div>
-                <p style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)', marginTop: '2px', margin: 0 }}>{activeLeague.sport.charAt(0).toUpperCase() + activeLeague.sport.slice(1)}</p>
+                <p style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)', marginTop: '2px', margin: 0 }}>{isFollowingView ? 'All Sports' : activeLeague!.sport.charAt(0).toUpperCase() + activeLeague!.sport.slice(1)}</p>
               </div>
             </button>
 
@@ -460,6 +488,8 @@ export default function App() {
                 )
               }
 
+              const followingCount = Object.values(settings.teamSubscriptions ?? {}).reduce((n: number, arr) => n + (arr as string[]).length, 0)
+
               return (
                 <div style={{
                   position: 'fixed', top: pickerPos.top, left: pickerPos.left, zIndex: 200,
@@ -469,24 +499,53 @@ export default function App() {
                   boxShadow: '0 20px 60px rgba(0,0,0,0.75)',
                   maxHeight: '420px', overflowY: 'auto',
                 }}>
+                  {/* Following — always at very top */}
+                  <button
+                    onClick={() => { handleSetActiveLeague('following'); setShowLeaguePicker(false) }}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '9px',
+                      width: '100%', padding: '7px 10px', borderRadius: '8px',
+                      background: isFollowingView ? 'rgba(255,255,255,0.09)' : 'transparent',
+                      border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ fontSize: '16px', lineHeight: 1, flexShrink: 0 }}>♥</span>
+                    <span style={{ fontSize: '12px', fontWeight: isFollowingView ? 700 : 400, color: isFollowingView ? '#fff' : 'rgba(255,255,255,0.65)', flex: 1 }}>Following</span>
+                    {followingCount > 0 && (
+                      <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)' }}>{followingCount}</span>
+                    )}
+                    {isFollowingView && (
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="rgba(74,222,128,0.85)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                    )}
+                  </button>
+                  <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '4px 6px' }} />
                   {/* Favorites section */}
                   {favLeagues.length > 0 && (
                     <>
                       <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>Favorites</p>
                       {favLeagues.map(renderLeagueRow)}
                       <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '6px 6px' }} />
-                    </>
-                  )}
-                  {/* All leagues by sport group */}
+                  {/* All leagues by sport group → country */}
                   {favLeagues.length > 0 && (
                     <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '4px 10px 4px' }}>All Leagues</p>
                   )}
                   {SPORT_GROUPS.map((group) => {
                     const groupLeagues = LEAGUES.filter(l => l.sport === group.sport)
+                    const countries = Array.from(new Set(groupLeagues.map(l => l.country)))
                     return (
                       <div key={group.sport} style={{ marginBottom: '2px' }}>
                         <p style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.22)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '6px 10px 3px' }}>{group.label}</p>
-                        {groupLeagues.map(renderLeagueRow)}
+                        {countries.map(country => {
+                          const countryLeagues = groupLeagues.filter(l => l.country === country)
+                          return (
+                            <div key={country}>
+                              <p style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(255,255,255,0.28)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '5px 10px 1px 12px' }}>{country}</p>
+                              {countryLeagues.map(renderLeagueRow)}
+                            </div>
+                          )
+                        })}
                       </div>
                     )
                   })}
@@ -630,8 +689,68 @@ export default function App() {
             </>
           ) : (<>
 
+          {/* FOLLOWING VIEW */}
+          {activeTab === 'scoreboard' && isFollowingView && (
+            <div style={{ padding: `14px ${PAD}px 16px`, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {/* Date navigation */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  onClick={() => setScheduleDate(prev => { const d = new Date(prev); d.setDate(d.getDate() - 1); return d })}
+                  style={{ flexShrink: 0, width: '32px', height: '32px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.65)', fontSize: '18px', lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'inherit' }}>‹</button>
+                <div style={{ flex: 1, textAlign: 'center' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#fff', letterSpacing: '-0.01em' }}>
+                    {isSameDay(scheduleDate, new Date()) ? 'Today' : scheduleDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+                  </span>
+                  {!isSameDay(scheduleDate, new Date()) && (
+                    <button onClick={() => setScheduleDate(new Date())} style={{ display: 'block', margin: '2px auto 0', fontSize: '10px', color: 'rgba(74,222,128,0.7)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>← Today</button>
+                  )}
+                </div>
+                <button
+                  onClick={() => setScheduleDate(prev => { const d = new Date(prev); d.setDate(d.getDate() + 1); return d })}
+                  style={{ flexShrink: 0, width: '32px', height: '32px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.65)', fontSize: '18px', lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'inherit' }}>›</button>
+              </div>
+              <div style={{ height: '1px', background: 'rgba(255,255,255,0.06)' }} />
+              {followingLoading ? (
+                <div style={{ textAlign: 'center', padding: '48px 0', color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>Loading…</div>
+              ) : Object.values(followingSubs).every(arr => arr.length === 0) ? (
+                <div style={{ textAlign: 'center', padding: '48px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ fontSize: '40px' }}>♥</span>
+                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', fontWeight: 600, margin: 0 }}>No teams followed</p>
+                  <p style={{ color: 'rgba(255,255,255,0.2)', fontSize: '11px', margin: 0 }}>Tap any team name in a match to follow them</p>
+                </div>
+              ) : followingMatches.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '48px 0', color: 'rgba(255,255,255,0.28)', fontSize: '12px' }}>No matches from followed teams on this day</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {followingMatches.map((m) => {
+                    const leagueMeta = LEAGUES.find(l => l.id === m.leagueId)
+                    return (
+                      <div key={m.id}>
+                        {leagueMeta && (
+                          <div style={{ fontSize: '9px', fontWeight: 600, color: 'rgba(255,255,255,0.25)', textTransform: 'uppercase', letterSpacing: '0.08em', paddingLeft: '2px', marginBottom: '4px' }}>
+                            {leagueMeta.icon} {leagueMeta.shortName}
+                          </div>
+                        )}
+                        <MatchCard
+                          match={m}
+                          isUnsubscribed={false}
+                          onToggle={() => {}}
+                          onClick={() => push({ type: 'match', matchId: m.id })}
+                          onTeamClick={handleTeamClick}
+                          onPlayerClick={handlePlayerClick}
+                          favoriteTeams={settings.favoriteTeams}
+                          dimmed={m.status === 'post'}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* SCOREBOARD */}
-          {activeTab === 'scoreboard' && (
+          {activeTab === 'scoreboard' && !isFollowingView && (
             <div style={{ padding: `14px ${PAD}px 16px`, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {/* Date navigation + calendar popover */}
               <div style={{ position: 'relative' }}>
@@ -755,7 +874,7 @@ export default function App() {
               ) : isScheduleToday ? (
                 liveMatches.length === 0 && todayPre.length === 0 && todayPost.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '48px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '40px' }}>{activeLeague.scoreEmoji}</span>
+                    <span style={{ fontSize: '40px' }}>{activeLeague!.scoreEmoji}</span>
                     {matchesLoading
                       ? <p style={{ color: 'rgba(255,255,255,0.22)', fontSize: '13px', margin: 0 }}>Loading matches…</p>
                       : outOfSeason
@@ -800,7 +919,7 @@ export default function App() {
           {/* STANDINGS */}
           {activeTab === 'standings' && (
             <div style={{ padding: `14px ${PAD}px 16px` }}>
-              <GroupStandings onTeamClick={handleTeamClick} favoriteTeams={effectiveFavTeams} leagueId={activeLeagueId} sport={activeLeague.sport} />
+              <GroupStandings onTeamClick={handleTeamClick} favoriteTeams={effectiveFavTeams} leagueId={activeLeagueId} sport={activeLeague!.sport} />
             </div>
           )}
 

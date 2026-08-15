@@ -702,9 +702,10 @@ export interface TeamPageData {
   athletes: TeamPageAthlete[]
 }
 
-export async function fetchTeamPage(teamId: string): Promise<TeamPageData> {
+export async function fetchTeamPage(teamId: string, espnSport = 'soccer', espnLeague = 'fifa.world'): Promise<TeamPageData> {
   try {
-    const data = await fetchJSON(`${ESPN_BASE}/teams/${teamId}?enable=roster`) as Record<string, unknown>
+    const base = espnBase(espnSport, espnLeague)
+    const data = await fetchJSON(`${base}/teams/${teamId}?enable=roster`) as Record<string, unknown>
     const team = data.team as Record<string, unknown> | undefined
     if (!team) throw new Error('no team')
 

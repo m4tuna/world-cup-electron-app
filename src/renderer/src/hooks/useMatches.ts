@@ -31,11 +31,12 @@ declare global {
       getStandings: () => Promise<unknown[]>
       getBracket: () => Promise<unknown[]>
       getMatchesByDate: (dateStr: string) => Promise<unknown[]>
+      getMatchesByDateForLeague: (dateStr: string, leagueId: string) => Promise<unknown[]>
       openSpectrum: () => Promise<void>
       openUrl: (url: string) => Promise<void>
       setWatchProviderUrl: (url: string) => Promise<void>
       setWatchMethod: (method: 'browser' | 'airplay') => Promise<void>
-      getTeamPage: (teamId: string) => Promise<unknown>
+      getTeamPage: (teamId: string, espnSport?: string, espnLeague?: string) => Promise<unknown>
       getPlayerPage: (playerId: string) => Promise<unknown>
       onCastDevices: (cb: (devices: unknown[]) => void) => () => void
       setNotifyEvent: (event: string, config: object) => Promise<void>
