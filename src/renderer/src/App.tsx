@@ -80,6 +80,7 @@ export default function App() {
   const [showLeaguePicker, setShowLeaguePicker] = useState(false)
   const [followingMatches, setFollowingMatches] = useState<TaggedMatch[]>([])
   const [followingLoading, setFollowingLoading] = useState(false)
+  const [pickerReady, setPickerReady] = useState(false)
   const [pickerPos, setPickerPos] = useState({ top: 60, left: 20 })
   const calendarRef = useRef<HTMLDivElement>(null)
   const calendarBtnRef = useRef<HTMLButtonElement>(null)
@@ -414,9 +415,11 @@ export default function App() {
               onClick={() => {
                 if (showLeaguePicker) {
                   setShowLeaguePicker(false)
+                  setPickerReady(false)
                   return
                 }
                 window.api.resizePanel?.(9999)
+                setPickerReady(false)
                 // Wait for native window resize before showing dropdown so it's never clipped
                 setTimeout(() => {
                   if (leaguePickerBtnRef.current) {
@@ -424,7 +427,8 @@ export default function App() {
                     setPickerPos({ top: r.bottom + 8, left: r.left })
                   }
                   setShowLeaguePicker(true)
-                }, 60)
+                  setPickerReady(true)
+                }, 80)
               }}
               style={{
                 display: 'flex', alignItems: 'center', gap: '9px',
@@ -443,7 +447,7 @@ export default function App() {
             </button>
 
             {/* League picker popover — fixed so it escapes overflow:hidden on the card */}
-            {showLeaguePicker && (() => {
+            {showLeaguePicker && pickerReady && (() => {
               const favLeagueIds = settings.favoriteLeagues ?? []
               const favLeagues = favLeagueIds.map(id => LEAGUES.find(l => l.id === id)).filter(Boolean) as typeof LEAGUES
 
