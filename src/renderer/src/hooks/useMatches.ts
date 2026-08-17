@@ -31,11 +31,12 @@ declare global {
       getStandings: () => Promise<unknown[]>
       getBracket: () => Promise<unknown[]>
       getMatchesByDate: (dateStr: string) => Promise<unknown[]>
+      getMatchesByDateForLeague: (dateStr: string, leagueId: string) => Promise<unknown[]>
       openSpectrum: () => Promise<void>
       openUrl: (url: string) => Promise<void>
       setWatchProviderUrl: (url: string) => Promise<void>
       setWatchMethod: (method: 'browser' | 'airplay') => Promise<void>
-      getTeamPage: (teamId: string) => Promise<unknown>
+      getTeamPage: (teamId: string, espnSport?: string, espnLeague?: string) => Promise<unknown>
       getPlayerPage: (playerId: string) => Promise<unknown>
       onCastDevices: (cb: (devices: unknown[]) => void) => () => void
       setNotifyEvent: (event: string, config: object) => Promise<void>
@@ -53,6 +54,12 @@ declare global {
       setActiveLeague: (leagueId: string) => Promise<void>
       setEnabledLeagues: (ids: string[]) => Promise<void>
       setTeamSubscriptions: (subs: Record<string, string[]>) => Promise<void>
+      setFavoriteLeagues: (ids: string[]) => Promise<void>
+      onUpdateAvailable?: (cb: (version: string) => void) => () => void
+      onUpdateProgress?: (cb: (p: { percent: number; bytesPerSecond: number; transferred: number; total: number }) => void) => () => void
+      onUpdateReady?: (cb: (version: string) => void) => () => void
+      installUpdate?: () => Promise<void>
+      downloadUpdate?: () => Promise<void>
     }
   }
 }

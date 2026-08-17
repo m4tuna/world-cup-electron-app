@@ -2,6 +2,7 @@ import { app, BrowserWindow, globalShortcut, shell, screen, ipcMain, session } f
 import path from 'path'
 import fs from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { autoUpdater } from 'electron-updater'
 import { createTray, getTrayBounds } from './tray'
 import { startPolling, stopPolling } from './poller'
 import { registerIpcHandlers } from './ipc'
@@ -22,6 +23,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 500,
     height: 700,
+    minHeight: 560,
     show: false,
     frame: false,
     transparent: true,         // lets the caret triangle show against desktop
@@ -96,7 +98,7 @@ ipcMain.on('panel:resize', (_, desiredH: number) => {
   const wa = display.workArea
   const y = Math.round(trayBounds.y + trayBounds.height)
   const maxH = Math.round(wa.y + wa.height - y - 8)
-  const h = Math.min(Math.max(Math.round(desiredH), 200), maxH)
+  const h = Math.min(Math.max(Math.round(desiredH), 560), maxH)
   mainWindow.setSize(panelWidth, h, false)
 })
 
@@ -132,7 +134,7 @@ function loadShortcut(appId: string, fallback: string): string {
 }
 
 app.whenReady().then(() => {
-  electronApp.setAppUserModelId('com.m42.worldcup-notifier')
+  electronApp.setAppUserModelId('com.m42.sportsball')
   app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
 
   const win = createWindow()
@@ -143,11 +145,30 @@ app.whenReady().then(() => {
     if (!win.isDestroyed()) win.webContents.send('cast:devices', devices)
   })
 
-  const shortcut = loadShortcut('worldcup-notifier', 'CommandOrControl+Shift+S')
+  const shortcut = loadShortcut('sportsball', 'CommandOrControl+Shift+S')
   globalShortcut.register(shortcut, () => {
     if (mainWindow?.isVisible()) mainWindow.hide()
     else showPanel()
   })
+
+  if (!is.dev) {
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.checkForUpdates()
+    autoUpdater.on('update-available', (info) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send('update:available', info.version)
+    })
+    autoUpdater.on('download-progress', (progress) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send('update:progress', progress)
+    })
+    autoUpdater.on('update-downloaded', (info) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send('update:ready', info.version)
+    })
+    setInterval(() => { autoUpdater.checkForUpdates().catch(() => {}) }, 60 * 60 * 1000)
+  }
 
   app.on('activate', () => showPanel())
 })

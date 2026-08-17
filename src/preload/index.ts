@@ -43,11 +43,12 @@ const api = {
   getStandings: () => ipcRenderer.invoke('get-standings'),
   getBracket: () => ipcRenderer.invoke('get-bracket'),
   getMatchesByDate: (dateStr: string) => ipcRenderer.invoke('get-matches-by-date', dateStr),
+  getMatchesByDateForLeague: (dateStr: string, leagueId: string) => ipcRenderer.invoke('get-matches-by-date-for-league', dateStr, leagueId),
   openSpectrum: () => ipcRenderer.invoke('cast:open-spectrum'),
   setWatchProviderUrl: (url: string) => ipcRenderer.invoke('set-watch-provider-url', url),
   setWatchMethod: (method: 'browser' | 'airplay') => ipcRenderer.invoke('set-watch-method', method),
   openUrl: (url: string) => ipcRenderer.invoke('open-url', url),
-  getTeamPage: (teamId: string) => ipcRenderer.invoke('get-team-page', teamId),
+  getTeamPage: (teamId: string, espnSport?: string, espnLeague?: string) => ipcRenderer.invoke('get-team-page', teamId, espnSport, espnLeague),
   getPlayerPage: (playerId: string) => ipcRenderer.invoke('get-player-page', playerId),
   onCastDevices: (cb: (devices: unknown[]) => void) => {
     const handler = (_: unknown, devices: unknown[]) => cb(devices)
@@ -68,11 +69,29 @@ const api = {
   setActiveLeague: (leagueId: string) => ipcRenderer.invoke('set-active-league', leagueId),
   setEnabledLeagues: (ids: string[]) => ipcRenderer.invoke('set-enabled-leagues', ids),
   setTeamSubscriptions: (subs: Record<string, string[]>) => ipcRenderer.invoke('set-team-subscriptions', subs),
+  setFavoriteLeagues: (ids: string[]) => ipcRenderer.invoke('set-favorite-leagues', ids),
   onEventSound: (cb: (soundId: string) => void) => {
     const handler = (_: unknown, soundId: string) => cb(soundId)
     ipcRenderer.on('play-event-sound', handler)
     return () => ipcRenderer.off('play-event-sound', handler)
   },
+  onUpdateAvailable: (cb: (version: string) => void) => {
+    const h = (_: unknown, v: string) => cb(v)
+    ipcRenderer.on('update:available', h)
+    return () => ipcRenderer.off('update:available', h)
+  },
+  onUpdateProgress: (cb: (p: { percent: number; bytesPerSecond: number; transferred: number; total: number }) => void) => {
+    const h = (_: unknown, p: unknown) => cb(p as { percent: number; bytesPerSecond: number; transferred: number; total: number })
+    ipcRenderer.on('update:progress', h)
+    return () => ipcRenderer.off('update:progress', h)
+  },
+  onUpdateReady: (cb: (version: string) => void) => {
+    const h = (_: unknown, v: string) => cb(v)
+    ipcRenderer.on('update:ready', h)
+    return () => ipcRenderer.off('update:ready', h)
+  },
+  installUpdate: () => ipcRenderer.invoke('app:install-update'),
+  downloadUpdate: () => ipcRenderer.invoke('app:download-update'),
 }
 
 if (process.contextIsolated) {

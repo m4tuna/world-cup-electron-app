@@ -1,4 +1,5 @@
 import { ipcMain, BrowserWindow, shell, Notification } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { execFile } from 'child_process'
 import { fetchUpcomingMatches, fetchMatchSummary, fetchStandings, fetchBracket, fetchMatchesWithGoals, fetchTeamPage, fetchPlayerPage, fetchLeaders, fetchTeams } from './api'
 import { fetchNewsFeed, fetchArticleHtml } from './news'
@@ -9,7 +10,7 @@ import {
   getWatchProviderUrl, setWatchProviderUrl, getWatchMethod, setWatchMethod,
   setNotifyEvent, setFavoriteTeams, setPhoneNotifyEnabled, setExpoPushToken,
   getActiveLeagueId, setActiveLeagueId, getEnabledLeagueIds, setEnabledLeagueIds,
-  getTeamSubscriptions, setTeamSubscriptions,
+  getTeamSubscriptions, setTeamSubscriptions, setFavoriteLeagues,
 } from './store'
 import { getLeagueConfig } from './leagues'
 import { getCachedMatches, triggerPoll } from './poller'
@@ -47,6 +48,10 @@ export function registerIpcHandlers(win: BrowserWindow) {
   ipcMain.handle('get-bracket', async () => fetchBracket())
   ipcMain.handle('get-matches-by-date', async (_, dateStr: string) => {
     const cfg = getLeagueConfig(getActiveLeagueId())
+    return fetchMatchesWithGoals(dateStr, cfg.espnSport, cfg.espnLeague)
+  })
+  ipcMain.handle('get-matches-by-date-for-league', async (_, dateStr: string, leagueId: string) => {
+    const cfg = getLeagueConfig(leagueId)
     return fetchMatchesWithGoals(dateStr, cfg.espnSport, cfg.espnLeague)
   })
 
@@ -116,7 +121,7 @@ export function registerIpcHandlers(win: BrowserWindow) {
   })
   ipcMain.handle('test-phone-notification', () => {
     sendPhoneNotification(
-      '⚽ Test — World Cup Notifier',
+      '⚽ Test — Sportsball',
       'Phone notifications are working! 🎉',
       'soccer,white_check_mark',
       'default',
@@ -131,7 +136,7 @@ export function registerIpcHandlers(win: BrowserWindow) {
   ipcMain.handle('get-article-html', (_, url: string) => fetchArticleHtml(url))
   ipcMain.handle('get-leaders', (_, season: number) => fetchLeaders(season))
   ipcMain.handle('open-url', (_, url: string) => shell.openExternal(url))
-  ipcMain.handle('get-team-page', async (_, teamId: string) => fetchTeamPage(teamId))
+  ipcMain.handle('get-team-page', async (_, teamId: string, espnSport?: string, espnLeague?: string) => fetchTeamPage(teamId, espnSport, espnLeague))
   ipcMain.handle('get-player-page', async (_, playerId: string) => fetchPlayerPage(playerId))
 
   ipcMain.handle('set-active-league', (_, leagueId: string) => {
@@ -150,5 +155,16 @@ export function registerIpcHandlers(win: BrowserWindow) {
   ipcMain.handle('set-team-subscriptions', (_, subs: Record<string, string[]>) => {
     setTeamSubscriptions(subs)
     win.webContents.send('settings:update', getSettings())
+  })
+  ipcMain.handle('set-favorite-leagues', (_, ids: string[]) => {
+    setFavoriteLeagues(ids)
+    win.webContents.send('settings:update', getSettings())
+  })
+
+  ipcMain.handle('app:install-update', () => {
+    autoUpdater.quitAndInstall(false, true)
+  })
+  ipcMain.handle('app:download-update', () => {
+    autoUpdater.checkForUpdates().catch(() => {})
   })
 }
